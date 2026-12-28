@@ -3,12 +3,14 @@ import { createRoot } from "react-dom/client";
 import { Plus, Info, X } from "lucide-react";
 import { Shell, Theme } from "./shell";
 import { api, all, useLoad } from "./api";
-import { Form, Pending, Select, Avatar, Modal, Logo } from "./ui";
+import { Form, Pending, Badge, Avatar, Modal, Logo } from "./ui";
+import { Members, Settings } from "./team";
 import Dashboard from "./dashboard";
 import { List, Detail, Editor } from "./incidents";
 import "./style.css";
 
 function Auth() {
+  const [reveal, setReveal] = useState(false);
   const [register, toggle] = useState(false);
   return (
     <main className="auth">
@@ -25,6 +27,11 @@ function Auth() {
           key={register}
           label={register ? "Create account" : "Sign in"}
           save={async (fields) => {
+            if (
+              register &&
+              new TextEncoder().encode(fields.password).length > 72
+            )
+              throw Error("Choose a shorter password (72 bytes maximum).");
             const result = await api(
               "/auth/" + (register ? "register" : "login"),
               "POST",
@@ -37,103 +44,60 @@ function Auth() {
           {register && (
             <label>
               Full name
-              <input name="displayName" required maxLength={200} />
+              <input
+                name="displayName"
+                autoComplete="name"
+                placeholder="Full name"
+                required
+                maxLength={200}
+              />
             </label>
           )}
           <label>
             Email
-            <input type="email" name="email" required />
+            <input
+              type="email"
+              name="email"
+              autoComplete="email"
+              placeholder="you@company.com"
+              maxLength={254}
+              required
+            />
           </label>
           <label>
             Password
-            <input type="password" name="password" required minLength={8} />
+            <div className="password">
+              <input
+                type={reveal ? "text" : "password"}
+                name="password"
+                autoComplete={register ? "new-password" : "current-password"}
+                required
+                minLength={8}
+              />
+              <button
+                type="button"
+                className="plain"
+                onClick={() => setReveal(!reveal)}
+              >
+                {reveal ? "Hide" : "Show"}
+              </button>
+            </div>
+            {register && <small>Use at least 8 characters.</small>}
           </label>
         </Form>
-        <button className="link" onClick={() => toggle(!register)}>
+        <button
+          className="link"
+          onClick={() => {
+            setReveal(false);
+            toggle(!register);
+          }}
+        >
           {register
             ? "Already registered? Sign in"
             : "New to OpsDesk? Create an account"}
         </button>
       </section>
     </main>
-  );
-}
-function Members({ workspace, base, rows, refresh, notify }) {
-  const admin = workspace.role === "Admin";
-  async function change(path, method, fields) {
-    await api(base + path, method, fields);
-    refresh();
-    notify("Workspace updated");
-  }
-  return (
-    <section>
-      <h2>{workspace.name}</h2>
-      {admin && (
-        <>
-          <Form label="Rename workspace" save={(f) => change("", "PATCH", f)}>
-            <input
-              name="name"
-              aria-label="Workspace name"
-              defaultValue={workspace.name}
-              required
-              maxLength={200}
-            />
-          </Form>
-          <h2>Add a registered user</h2>
-          <Form label="Add member" save={(f) => change("/members", "POST", f)}>
-            <input
-              type="email"
-              name="email"
-              placeholder="Email address"
-              required
-            />
-            <Select name="role" items={["Member", "Admin"]} />
-          </Form>
-        </>
-      )}
-      <h2>Members ({rows.length})</h2>
-      {rows.map(({ user, role }) => {
-        async function update(value) {
-          if (
-            confirm(
-              (value ? "Change role for " : "Remove ") + user.displayName + "?",
-            )
-          )
-            try {
-              await change(
-                "/members/" + user.id,
-                value ? "PATCH" : "DELETE",
-                value ? { role: value } : undefined,
-              );
-            } catch (e) {
-              notify(e.message);
-            }
-        }
-        return (
-          <article className="row" key={user.id}>
-            <div>
-              {user.displayName}
-              <small>{user.email}</small>
-            </div>
-            {admin ? (
-              <>
-                <Select
-                  value={role}
-                  name="role"
-                  items={["Member", "Admin"]}
-                  onChange={(e) => update(e.target.value)}
-                />
-                <button className="outline" onClick={() => update()}>
-                  Remove
-                </button>
-              </>
-            ) : (
-              role
-            )}
-          </article>
-        );
-      })}
-    </section>
   );
 }
 function App() {
@@ -211,6 +175,7 @@ function App() {
       <Shell
         {...{ workspace, spaces, choose, user, view, id, go, logout }}
         create={() => show("Workspace")}
+        newIncident={() => show("Incident")}
       >
         <div className="content" key={base}>
           {!id && (
@@ -235,6 +200,13 @@ function App() {
             <Pending state={team} />
           ) : view === "Overview" ? (
             <Dashboard {...props} list={() => open("")} />
+          ) : view === "Settings" ? (
+            <Settings
+              {...props}
+              workspace={workspace}
+              refresh={state.refresh}
+              create={() => show("Workspace")}
+            />
           ) : view === "Team" ? (
             <Members
               {...props}
@@ -246,13 +218,33 @@ function App() {
               }}
             />
           ) : view === "Profile" ? (
-            <section>
-              <Avatar name={user.displayName} />
-              <h2>{user.displayName}</h2>
-              <p>{user.email}</p>
-              {workspace.name} · {workspace.role}
-              <p>Joined {new Date(user.createdAt).toLocaleDateString()}</p>
-              <button onClick={logout}>Sign out</button>
+            <section className="profile">
+              <div className="owner">
+                <Avatar name={user.displayName} />
+                <div>
+                  <h2>{user.displayName}</h2>
+                  <span>{user.email}</span>
+                </div>
+              </div>
+              <dl>
+                <div>
+                  <dt>Workspace</dt>
+                  <dd>{workspace.name}</dd>
+                </div>
+                <div>
+                  <dt>Role</dt>
+                  <dd>
+                    <Badge value={workspace.role} />
+                  </dd>
+                </div>
+                <div>
+                  <dt>Joined</dt>
+                  <dd>{new Date(user.createdAt).toLocaleDateString()}</dd>
+                </div>
+              </dl>
+              <button className="outline" onClick={logout}>
+                Sign out
+              </button>
             </section>
           ) : id ? (
             <Detail {...props} key={id} id={id} back={() => open("")} />

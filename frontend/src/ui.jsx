@@ -79,6 +79,7 @@ export function Form({ save, children, label }) {
     [error, fail] = useState("");
   return (
     <form
+      onInput={() => fail("")}
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy) return;
@@ -86,7 +87,22 @@ export function Form({ save, children, label }) {
         set(true);
         fail("");
         try {
-          await save(Object.fromEntries(new FormData(form)));
+          const fields = Object.fromEntries(new FormData(form));
+          for (const input of form.elements) {
+            if (
+              input.required &&
+              !input.value.trim() &&
+              input.name !== "password"
+            ) {
+              input.focus();
+              throw Error(
+                "Enter a value for " +
+                  (input.labels?.[0]?.innerText.trim() || input.name) +
+                  ".",
+              );
+            }
+          }
+          await save(fields);
           form.reset();
         } catch (e) {
           fail(e.message);
@@ -97,7 +113,7 @@ export function Form({ save, children, label }) {
     >
       {children}
       {error && <p role="alert">{error}</p>}
-      <button disabled={busy}>{busy ? "Saving…" : label}</button>
+      <button disabled={busy}>{busy ? "Please wait…" : label}</button>
     </form>
   );
 }

@@ -432,6 +432,7 @@ dialog {
   font-weight: 650;
 }
 .ring {
+  box-shadow: none;
   position: relative;
 }
 .line {
@@ -986,5 +987,190 @@ dd .avatar {
   }
   .detailActions button:last-child:not(.outline) {
     flex: auto;
+  }
+}
+
+.auth {
+  padding: 64px 16px;
+  background: var(--rail);
+}
+.auth section {
+  width: min(100%, 416px);
+  padding: 32px;
+  box-shadow: 0 4px 24px #15183108;
+}
+.auth form {
+  margin: 24px 0;
+}
+.auth section > button {
+  margin: auto;
+}
+.auth input,
+.auth form > button {
+  min-height: 41px;
+}
+.password {
+  position: relative;
+}
+.password input {
+  padding-right: 62px;
+}
+.password button {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  font-size: 12px;
+}
+.team td:first-child {
+  width: 55%;
+}
+.team td:last-child,
+.team th:last-child {
+  text-align: right;
+  padding-right: 18px;
+}
+.team tbody tr:hover {
+  cursor: default;
+  background: var(--panel);
+}
+.team .avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 11px;
+}
+.team b {
+  color: var(--ink);
+}
+.memberTools,
+.settings h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.memberTools {
+  justify-content: flex-end;
+}
+.memberTools .icon:hover {
+  color: var(--red);
+}
+.destructive button:last-child {
+  background: #bb2440;
+}
+.settings,
+.profile {
+  max-width: 640px;
+}
+.settings form {
+  margin: 22px 0 28px;
+}
+.settings form button {
+  justify-self: start;
+}
+.settings article {
+  padding-bottom: 0;
+}
+.profile .avatar {
+  width: 48px;
+  height: 48px;
+  font-size: 16px;
+}
+.profile h2 {
+  margin-bottom: 2px;
+  font-size: 18px;
+}
+.profile dl {
+  margin: 20px 0;
+  padding: 14px 0;
+  border-block: 1px solid var(--line);
+}
+.profile .owner {
+  gap: 14px;
+  color: var(--ink);
+}
+.profile .owner span:not(.avatar) {
+  color: var(--muted);
+}
+@media (max-width: 720px) {
+  .auth section {
+    padding: 22px;
+  }
+  .team table,
+  .team tbody {
+    display: block;
+  }
+  .team thead {
+    display: none;
+  }
+  .team tr {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    padding: 16px;
+    gap: 14px;
+  }
+  .team td,
+  .team td:last-child {
+    padding: 0;
+  }
+  .team td:first-child {
+    flex: 1;
+    min-width: 165px;
+  }
+  .team .owner,
+  .profile .owner {
+    max-width: none;
+  }
+  .team td:has(.memberTools) {
+    width: 100%;
+  }
+  .memberTools {
+    justify-content: space-between;
+  }
+  input,
+  textarea,
+  select,
+  .tools select {
+    font-size: 16px;
+  }
+  .crumb button:first-child {
+    max-width: 24vw;
+  }
+  header {
+    gap: 4px;
+  }
+  .content > .row h1 {
+    font-size: 22px;
+  }
+  .content > .row > div:first-child {
+    flex: 1;
+    min-width: 125px;
+  }
+  .content > .row > div small {
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 520px) {
+  .line span {
+    width: 86px;
+  }
+  .line {
+    font-size: 13px;
+  }
+  .distribution {
+    gap: 12px;
+  }
+  .detailActions code {
+    margin-right: 0;
+  }
+  .detailActions .outline {
+    margin-left: auto;
+  }
+  .discussion time {
+    display: block;
+    margin: 2px 0;
+  }
+  .crumb button:first-child {
+    max-width: 20vw;
   }
 }

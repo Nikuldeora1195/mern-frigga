@@ -32,6 +32,7 @@ async function run() {
   await fill("password", password);
   await click("Sign in");
   await visible("Recent incidents");
+
   await click("Toggle sidebar");
   await click("Use dark theme");
   await page.reload();
@@ -39,6 +40,9 @@ async function run() {
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
   assert.equal(await page.locator(".compact aside").count(), 1);
   await click("Toggle sidebar");
+  await click("Account menu");
+  await page.keyboard.press("Escape");
+  await page.locator("#profile").waitFor({ state: "hidden" });
   await click("Account menu");
   await page.locator("#profile button").first().click();
   await page.locator(".content").getByText("alex@opsdesk.demo").waitFor();
@@ -73,6 +77,64 @@ async function run() {
   assert.equal(await page.getByRole("button", { name: /Move to/ }).count(), 0);
   await visible("Resolved → Closed");
   await click("Overview");
+  await click("Settings");
+  await fill("name", "Renamed team");
+  await click("Save workspace name");
+  await page.locator("aside .switcher b").getByText("Renamed team").waitFor();
+  await click("Sign out");
+  await click("New to OpsDesk? Create an account");
+  await fill("displayName", "New operator");
+  await fill("email", "operator@example.com");
+  await fill("password", password);
+  await click("Create account");
+  await visible("Your first workspace");
+  await fill("name", "Operations");
+  await click("Create workspace");
+  await visible("Recent incidents");
+  await click("Create workspace");
+  await fill("name", "Support");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Create workspace" })
+    .click();
+  await page.locator("aside .switcher b").getByText("Support").waitFor();
+  await page.locator("aside select").selectOption({ label: "Operations" });
+  await page.locator("aside .switcher b").getByText("Operations").waitFor();
+  await click("Team");
+  await visible("Members (1)");
+  await click("Add member");
+  await fill("email", "sam@opsdesk.demo");
+  await click("Add to workspace");
+  await visible("Members (2)");
+  const sam = page.getByRole("row").filter({ hasText: "Sam Patel" });
+  await sam.getByText("Change role").click();
+  await page.locator("[name=role]").selectOption("Admin");
+  await click("Save role");
+  await sam.getByText("Admin", { exact: true }).waitFor();
+  await click("Remove Sam Patel");
+  await click("Remove member");
+  await visible("Members (1)");
+  await click("Sign out");
+  await fill("email", "sam@opsdesk.demo");
+  await fill("password", password);
+  await click("Sign in");
+  await click("Team");
+  await visible("Members (3)");
+  assert.equal(
+    await page.getByRole("button", { name: "Add member" }).count(),
+    0,
+  );
+  await click("Settings");
+  await page.getByText(/Only admins/).waitFor();
+  await click("Overview");
+  await visible("Recent incidents");
+  for (const width of [1280, 820, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
+  }
   assert.deepEqual(errors, []);
   console.log("UI checks passed");
 }

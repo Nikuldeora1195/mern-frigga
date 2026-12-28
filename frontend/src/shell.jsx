@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import {
   LayoutDashboard,
   Users,
+  Settings,
   Plus,
   LogOut,
   Menu,
@@ -53,6 +54,7 @@ export function Shell({
   go,
   logout,
   create,
+  newIncident,
   children,
 }) {
   const [compact, toggle] = useState(
@@ -103,6 +105,7 @@ export function Shell({
           ["Overview", LayoutDashboard],
           ["Incidents", AlertCircle],
           ["Team", Users],
+          ["Settings", Settings],
         ].map(([label, Icon]) => (
           <button
             title={label}
@@ -196,11 +199,21 @@ export function Shell({
               view
             )}
           </nav>
+          {id && (
+            <button
+              className="outline icon"
+              aria-label="New incident"
+              title="New incident"
+              onClick={newIncident}
+            >
+              <Plus />
+            </button>
+          )}
           <Theme />
           <button
             aria-label="Account menu"
             className="plain account"
-            onClick={() => profile.current.togglePopover()}
+            popovertarget="profile"
           >
             <Avatar name={user.displayName} />
             <ChevronDown />
