@@ -1,0 +1,149 @@
+import React, { useState, useEffect, useRef } from "react";
+import { Activity, X } from "lucide-react";
+export const statuses = ["Open", "Investigating", "Resolved", "Closed"],
+  levels = ["Critical", "High", "Medium", "Low"];
+export const date = (t) =>
+  new Date(t).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+export function Logo() {
+  return (
+    <strong className="logo">
+      <Activity /> OpsDesk
+    </strong>
+  );
+}
+export function Badge({ value }) {
+  return <span className={"pill " + value}>{value}</span>;
+}
+export function Avatar({ name }) {
+  return (
+    <span className="avatar">
+      {name
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((s) => s[0])
+        .join("")
+        .toUpperCase()}
+    </span>
+  );
+}
+export function Select({ items, placeholder, ...props }) {
+  return (
+    <select aria-label={placeholder || props.name} {...props}>
+      {placeholder && <option value="">{placeholder}</option>}
+      {items.map((i) => (
+        <option key={i.id || i} value={i.id || i}>
+          {i.displayName || i}
+        </option>
+      ))}
+    </select>
+  );
+}
+export function Form({ save, children, label }) {
+  const [busy, set] = useState(false),
+    [error, fail] = useState("");
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        const form = e.currentTarget;
+        set(true);
+        fail("");
+        try {
+          await save(Object.fromEntries(new FormData(form)));
+          form.reset();
+        } catch (e) {
+          fail(e.message);
+        } finally {
+          set(false);
+        }
+      }}
+    >
+      {children}
+      {error && <p role="alert">{error}</p>}
+      <button disabled={busy}>{busy ? "Saving…" : label}</button>
+    </form>
+  );
+}
+export function Modal({ title, close, children }) {
+  const ref = useRef();
+  useEffect(() => {
+    ref.current.showModal();
+  }, []);
+  return (
+    <dialog ref={ref} onCancel={close}>
+      <div className="row">
+        <h2>{title}</h2>
+        <button className="plain" aria-label="Close" onClick={close}>
+          <X />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+export function Pending({ state }) {
+  return (
+    <section>
+      {state.error ? (
+        <>
+          <p role="alert">{state.error}</p>
+          <button onClick={state.refresh}>Try again</button>
+        </>
+      ) : (
+        "Loading…"
+      )}
+    </section>
+  );
+}
+export function Timeline({ events, members, open }) {
+  return events.length ? (
+    events.map((e) => {
+      const person = (id) =>
+        members.find((m) => m.id === id)?.displayName ||
+        (id ? "Former member" : "Unassigned");
+      const { before, after } = e.details || {};
+      return (
+        <div className="event" key={e.id}>
+          <Avatar name={e.actor.displayName} />
+          <div>
+            <b>{e.actor.displayName}</b>{" "}
+            {
+              {
+                incident_created: "reported an incident",
+                comment_added: "added a comment",
+                status_changed: "changed status",
+                severity_changed: "changed severity",
+                assignee_changed: "changed assignment",
+              }[e.event]
+            }{" "}
+            {open && (
+              <button
+                className="link"
+                onClick={() => open(e.incident.id || e.incident._id)}
+              >
+                {e.incident.reference}
+              </button>
+            )}
+            {after !== undefined && (
+              <div>
+                {e.event === "assignee_changed"
+                  ? person(before) + " → " + person(after)
+                  : before + " → " + after}
+              </div>
+            )}
+            <small>{date(e.createdAt)}</small>
+          </div>
+        </div>
+      );
+    })
+  ) : (
+    <p>No activity yet</p>
+  );
+}
