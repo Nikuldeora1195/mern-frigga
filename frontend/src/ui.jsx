@@ -1,5 +1,16 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Activity, X } from "lucide-react";
+import {
+  Activity,
+  X,
+  TriangleAlert,
+  SignalHigh,
+  SignalMedium,
+  SignalLow,
+  Circle,
+  CircleDot,
+  CircleCheck,
+  CircleMinus,
+} from "lucide-react";
 export const statuses = ["Open", "Investigating", "Resolved", "Closed"],
   levels = ["Critical", "High", "Medium", "Low"];
 export const date = (t) =>
@@ -17,7 +28,22 @@ export function Logo() {
   );
 }
 export function Badge({ value }) {
-  return <span className={"pill " + value}>{value}</span>;
+  const Icon = {
+    Critical: TriangleAlert,
+    High: SignalHigh,
+    Medium: SignalMedium,
+    Low: SignalLow,
+    Open: Circle,
+    Investigating: CircleDot,
+    Resolved: CircleCheck,
+    Closed: CircleMinus,
+  }[value];
+  return (
+    <span className={"pill " + value}>
+      {Icon && <Icon />}
+      {value}
+    </span>
+  );
 }
 export function Avatar({ name }) {
   return (
@@ -164,6 +190,6 @@ export function Timeline({ events, members, open }) {
       );
     })
   ) : (
-    <p>No activity yet</p>
+    <Empty title="No activity yet" />
   );
 }

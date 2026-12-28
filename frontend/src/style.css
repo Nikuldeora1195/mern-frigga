@@ -340,20 +340,62 @@ dialog {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
 }
-.metrics section {
+.metrics,
+.records {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  margin-bottom: 16px;
+  padding: 0;
+}
+.metrics {
+  gap: 0;
+  grid-template-columns: repeat(4, 1fr) 1.2fr;
+}
+.metric {
+  padding: 17px 18px;
   color: var(--muted);
   font-size: 13px;
   font-weight: 500;
-  padding: 18px;
 }
-.metrics svg {
-  float: right;
+.metric + .metric {
+  border-left: 1px solid var(--line);
 }
-.metrics strong {
+.metric svg {
+  display: inline-block;
+  vertical-align: -3px;
+  margin-right: 8px;
+}
+.metric strong {
   display: block;
-  font-size: 29px;
   color: var(--ink);
-  margin-top: 8px;
+  font-size: 28px;
+  line-height: 1.2;
+  margin-top: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.metric:nth-child(3) :is(svg, strong) {
+  color: var(--red);
+}
+.metric:nth-child(2) svg {
+  color: var(--blue);
+}
+.metric:nth-child(4) svg {
+  color: var(--green);
+}
+.charts h2,
+.activityTitle,
+.pages,
+.owner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.charts h2 svg,
+.activityTitle svg {
+  color: var(--muted);
 }
 .charts {
   grid-template-columns: 1fr 1fr;
@@ -410,6 +452,11 @@ dialog {
   border-radius: 9px;
   background: var(--rail);
   flex: 1;
+}
+.line small {
+  margin: 0;
+  text-align: right;
+  min-width: 35px;
 }
 .line b {
   min-width: 25px;
@@ -473,12 +520,128 @@ small {
   background: color-mix(in srgb, currentColor 9%, transparent);
   white-space: nowrap;
 }
-.pill:before {
-  content: "";
-  background: currentColor;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+.pill svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.4;
+}
+.records .row,
+.records .tools,
+.pages {
+  padding: 14px 18px;
+  margin: 0;
+}
+.pages {
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+.pages span {
+  margin-right: auto;
+}
+.pages button {
+  font-size: 12px;
+  padding: 5px 8px;
+}
+.tools .search {
+  display: flex;
+  position: relative;
+  align-items: center;
+  flex: 1;
+  min-width: 185px;
+}
+.search svg {
+  position: absolute;
+  left: 11px;
+  color: var(--muted);
+}
+.search input {
+  padding-left: 34px;
+}
+.tools select {
+  font-size: 13px;
+}
+.owner .avatar {
+  width: 23px;
+  height: 23px;
+  font-size: 10px;
+}
+.owner {
+  white-space: normal;
+}
+td .link {
+  display: block;
+}
+th {
+  font-weight: 500;
+}
+th:first-child,
+td:first-child {
+  padding-left: 18px;
+}
+.urgent {
+  box-shadow: inset 3px 0 #ef5067;
+}
+code {
+  font-size: 11px;
+}
+.event {
+  font-size: 13px;
+  color: var(--muted);
+}
+.event b {
+  color: var(--ink);
+}
+.event small {
+  font-variant-numeric: tabular-nums;
+}
+.event .link {
+  font-family: monospace;
+  font-size: 12px;
+}
+@media (max-width: 1100px) {
+  .metric {
+    padding: 14px;
+    font-size: 12px;
+  }
+  .metric svg {
+    display: block;
+    margin-bottom: 6px;
+  }
+}
+@media (max-width: 800px) {
+  .incidents,
+  .incidents tbody {
+    display: block;
+  }
+  .incidents thead {
+    position: absolute;
+    clip-path: inset(100%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .incidents tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 14px 16px;
+  }
+  .incidents td {
+    display: block;
+    padding: 0;
+    font-size: 12px;
+  }
+  .incidents td:first-child {
+    width: 100%;
+  }
+  .incidents td:last-child {
+    margin-left: auto;
+  }
+  .owner {
+    max-width: 155px;
+  }
 }
 .Critical {
   color: var(--red);
@@ -684,16 +847,24 @@ dialog::backdrop {
   }
   .metrics {
     grid-template-columns: 1fr 1fr;
-    margin-bottom: 15px;
   }
-  .metrics section {
-    margin: 0;
+  .metric {
+    border-bottom: 1px solid var(--line);
   }
-  .metrics section:last-child {
+  .metric svg {
+    display: inline-block;
+  }
+  .metric:last-child {
     grid-column: span 2;
+    border: 0;
+    display: flex;
+    align-items: center;
   }
-  .metrics svg {
-    float: right;
+  .metric:last-child strong {
+    margin: 0 0 0 auto;
+  }
+  .tools .search {
+    flex-basis: 100%;
   }
   section {
     padding: 15px;
@@ -709,10 +880,17 @@ dialog::backdrop {
     max-width: 100%;
   }
   .tools input {
-    min-width: 100%;
+    min-width: 0;
   }
-  .row button {
-    padding: 8px;
+  .pages {
+    padding: 10px;
+    gap: 6px;
+  }
+  .pages svg {
+    display: none;
+  }
+  .line small {
+    display: none;
   }
   .metrics strong {
     font-size: 24px;

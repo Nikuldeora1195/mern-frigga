@@ -1,8 +1,19 @@
 import React, { useState } from "react";
-import { ArrowLeft, ArrowRight, Pencil } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Pencil,
+  Search,
+  Inbox,
+  UserRound,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { api, all, useLoad } from "./api";
 import {
   Form,
+  Avatar,
+  Empty,
   Modal,
   Select,
   Pending,
@@ -12,10 +23,10 @@ import {
   statuses,
   levels,
 } from "./ui";
-export function Table({ rows, open }) {
+export function Table({ rows, open, filtered, clear }) {
   return rows.length ? (
     <div className="scroll">
-      <table>
+      <table className="incidents" aria-label="Incidents">
         <thead>
           <tr>
             {["Incident", "Severity", "Status", "Assignee", "Created"].map(
@@ -27,11 +38,15 @@ export function Table({ rows, open }) {
         </thead>
         <tbody>
           {rows.map((i) => (
-            <tr key={i.id} onClick={() => open(i.id)}>
+            <tr
+              className={i.severity === "Critical" ? "urgent" : ""}
+              key={i.id}
+              onClick={() => open(i.id)}
+            >
               <td>
                 <button className="link">{i.title}</button>
                 <small>
-                  {i.reference} · {i.affectedService}
+                  <code>{i.reference}</code> · {i.affectedService}
                 </small>
               </td>
               <td>
@@ -40,72 +55,136 @@ export function Table({ rows, open }) {
               <td>
                 <Badge value={i.status} />
               </td>
-              <td>{i.assignee?.displayName || "Unassigned"}</td>
-              <td>{date(i.createdAt)}</td>
+              <td>
+                <div className="owner">
+                  {i.assignee ? (
+                    <Avatar name={i.assignee.displayName} />
+                  ) : (
+                    <UserRound />
+                  )}
+                  {i.assignee?.displayName || "Unassigned"}
+                </div>
+              </td>
+              <td>
+                <time
+                  dateTime={i.createdAt}
+                  title={new Date(i.createdAt).toLocaleString()}
+                >
+                  {date(i.createdAt)}
+                </time>
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
   ) : (
-    <p>No incidents to display.</p>
+    <Empty
+      icon={Inbox}
+      title={filtered ? "No matching incidents" : "No incidents yet"}
+    >
+      {filtered ? (
+        <button className="link" onClick={clear}>
+          Clear filters
+        </button>
+      ) : (
+        "New incidents will appear here."
+      )}
+    </Empty>
   );
 }
 export function List({ base, members, open, version }) {
-  const [query, set] = useState({ page: 1, limit: 10 });
+  const initial = {
+    page: 1,
+    limit: 10,
+    search: "",
+    status: "",
+    severity: "",
+    assigneeId: "",
+  };
+  const [query, set] = useState(initial);
+  const filtered = Boolean(
+    query.search || query.status || query.severity || query.assigneeId,
+  );
+  const clear = () => set(initial);
   const filter = (e) =>
-    set({ ...query, page: 1, [e.target.name]: e.target.value.trim() });
-  const path = base + "/incidents?" + new URLSearchParams(query);
+    set({ ...query, page: 1, [e.target.name]: e.target.value });
+  const path =
+    base +
+    "/incidents?" +
+    new URLSearchParams({ ...query, search: query.search.trim() });
   const state = useLoad(path + ":" + version, () => api(path));
+  const total = state.data?.pagination.total;
   return (
-    <section>
+    <section className="records">
       <div className="tools">
-        <input
-          type="search"
-          placeholder="Search title, service or ID"
-          name="search"
-          maxLength={200}
-          onChange={filter}
-        />
+        <label className="search">
+          <Search />
+          <input
+            type="search"
+            aria-label="Search incidents"
+            value={query.search}
+            placeholder="Search title, service or ID"
+            name="search"
+            maxLength={200}
+            onChange={filter}
+          />
+        </label>
         <Select
+          value={query.status}
           placeholder="All statuses"
           name="status"
           items={statuses}
           onChange={filter}
         />
         <Select
+          value={query.severity}
           placeholder="All severities"
           name="severity"
           items={levels}
           onChange={filter}
         />
         <Select
+          value={query.assigneeId}
           placeholder="All assignees"
           name="assigneeId"
           items={members}
           onChange={filter}
         />
+        {filtered && (
+          <button className="link" onClick={clear}>
+            Reset
+          </button>
+        )}
       </div>
       {state.data ? (
         <>
-          <Table rows={state.data.data} open={open} />
-          <div className="row">
-            <button
-              className="outline"
-              disabled={query.page === 1}
-              onClick={() => set({ ...query, page: query.page - 1 })}
-            >
-              Previous
-            </button>
-            Page {query.page} · {state.data.pagination.total} results
-            <button
-              className="outline"
-              disabled={query.page * 10 >= state.data.pagination.total}
-              onClick={() => set({ ...query, page: query.page + 1 })}
-            >
-              Next
-            </button>
-          </div>
+          <Table rows={state.data.data} {...{ open, filtered, clear }} />
+          {total > 0 && (
+            <div className="pages">
+              <span>
+                {(query.page - 1) * 10 + 1}–{Math.min(query.page * 10, total)}{" "}
+                of {total}
+              </span>
+              <button
+                className="outline"
+                disabled={query.page === 1}
+                onClick={() => set({ ...query, page: query.page - 1 })}
+              >
+                <ChevronLeft />
+                Previous
+              </button>
+              {query.page} / {Math.ceil(total / 10)}
+              <button
+                className="outline"
+                disabled={query.page * 10 >= state.data.pagination.total}
+                onClick={() => set({ ...query, page: query.page + 1 })}
+              >
+                Next
+                <ChevronRight />
+              </button>
+            </div>
+          )}
         </>
       ) : (
         <Pending state={state} />

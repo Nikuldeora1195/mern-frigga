@@ -6,6 +6,9 @@ import {
   CheckCircle,
   Clock,
   ArrowRight,
+  ChartPie,
+  ChartNoAxesColumn,
+  Activity,
 } from "lucide-react";
 import { api, useLoad } from "./api";
 import { Timeline, Pending, statuses, levels } from "./ui";
@@ -21,7 +24,7 @@ export default function Dashboard({ base, open, list, members }) {
       : mins < 1
         ? "<1m"
         : (mins >= 60 ? Math.floor(mins / 60) + "h " : "") + (mins % 60) + "m";
-  const colors = ["#ed5261", "#ff9345", "#edbe42", "#49af95"];
+  const colors = ["#ef5067", "#fa914d", "#e9bd55", "#91a2ba"];
   let start = 0;
   const gradient = levels.map((s, i) => {
     const end = start + (100 * d.bySeverity[s]) / (d.total || 1),
@@ -34,21 +37,24 @@ export default function Dashboard({ base, open, list, members }) {
       <div className="metrics">
         {[
           ["Total incidents", d.total, Layers],
-          ["Active", d.active, Radio],
-          ["Critical", d.critical, TriangleAlert],
+          ["Active incidents", d.active, Radio],
+          ["Critical incidents", d.critical, TriangleAlert],
           ["Resolved", d.resolved, CheckCircle],
-          ["Avg. resolution", time, Clock],
+          ["Avg. resolution time", time, Clock],
         ].map(([label, n, Icon]) => (
-          <section key={label}>
+          <div key={label} className="metric">
             <Icon />
             {label}
             <strong>{n}</strong>
-          </section>
+          </div>
         ))}
       </div>
       <div className="charts">
         <section>
-          <h2>Incidents by severity</h2>
+          <h2>
+            <ChartPie />
+            Incidents by severity
+          </h2>
           <div className="distribution">
             <div
               className="ring"
@@ -69,13 +75,21 @@ export default function Dashboard({ base, open, list, members }) {
                   <i style={{ background: colors[k] }} />
                   {s}
                   <b>{d.bySeverity[s]}</b>
+                  <small>
+                    {d.total
+                      ? Math.round((d.bySeverity[s] * 100) / d.total) + "%"
+                      : "—"}
+                  </small>
                 </div>
               ))}
             </div>
           </div>
         </section>
         <section>
-          <h2>Incidents by status</h2>
+          <h2>
+            <ChartNoAxesColumn />
+            Incidents by status
+          </h2>
           {statuses.map((s, k) => (
             <div key={s} className="line">
               <span>{s}</span>
@@ -92,7 +106,7 @@ export default function Dashboard({ base, open, list, members }) {
           ))}
         </section>
       </div>
-      <section>
+      <section className="records">
         <div className="row">
           <h2>Recent incidents</h2>
           <button className="link" onClick={list}>
@@ -102,7 +116,10 @@ export default function Dashboard({ base, open, list, members }) {
         <Table rows={d.recent} open={open} />
       </section>
       <section>
-        <h2>Recent activity</h2>
+        <h2 className="activityTitle">
+          <Activity />
+          Recent activity
+        </h2>
         <Timeline events={d.recentActivity} members={members} open={open} />
       </section>
     </>

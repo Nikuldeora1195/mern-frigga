@@ -45,6 +45,21 @@ async function run() {
   await click("Overview");
   await visible("Recent incidents");
   await click("Use light theme");
+  await click("View all");
+  await visible("1–10 of 12");
+  await click("Next");
+  await visible("11–12 of 12");
+  await fill("search", "INC-0001");
+  await visible("1–1 of 1");
+  await page.locator("[name=severity]").selectOption("Low");
+  await visible("No matching incidents");
+  await click("Clear filters");
+  await page.locator("[name=status]").selectOption("Investigating");
+  await visible("1–3 of 3");
+  await page.locator("[name=assigneeId]").selectOption({ label: "Sam Patel" });
+  await visible("1–2 of 2");
+  await click("Checkout requests timing out");
+  await click("Overview");
   assert.deepEqual(errors, []);
   console.log("UI checks passed");
 }

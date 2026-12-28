@@ -214,7 +214,12 @@ function App() {
       >
         <div className="content" key={base}>
           <div className="row">
-            <h1>{id ? "Incident details" : view}</h1>
+            <div>
+              <h1>{id ? "Incident details" : view}</h1>
+              {!id && view === "Overview" && (
+                <small>Incident response across all services · All time</small>
+              )}
+            </div>
             {members && ["Overview", "Incidents"].includes(view) && (
               <button onClick={() => show("Incident")}>
                 <Plus />
