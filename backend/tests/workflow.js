@@ -128,6 +128,7 @@ async function run() {
   expect(
     await send(w + "/incidents?severity=Critical&search=%5B&limit=1", a.token),
   ).toHaveLength(1);
+  await require("./hardening")({ a, b, credentials, send, workspace, request });
 }
 run()
   .catch((e) => {

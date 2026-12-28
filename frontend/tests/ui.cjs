@@ -76,6 +76,38 @@ async function run() {
   );
   await click("Checkout requests timing out");
   await click("Edit");
+  await fill("description", "Local draft");
+  const peer = await browser.newPage();
+  peer.setDefaultTimeout(6000);
+  await peer.goto(page.url());
+  await peer.fill("[name=email]", "sam@opsdesk.demo");
+  await peer.fill("[name=password]", password);
+  const peerClick = (name) =>
+    peer.getByRole("button", { name, exact: true }).click();
+  await peerClick("Sign in");
+  await peerClick("Checkout requests timing out");
+  await peerClick("Edit");
+  await peer.fill("[name=affectedService]", "Updated payments");
+  await peerClick("Save changes");
+  await peer.getByText("Updated payments", { exact: true }).waitFor();
+  await peer.close();
+  const outgoing = page.waitForRequest((r) => r.method() === "PATCH");
+  await click("Save changes");
+  assert.deepEqual(Object.keys((await outgoing).postDataJSON()).sort(), [
+    "description",
+    "revision",
+  ]);
+  await page
+    .getByRole("alert")
+    .filter({ hasText: /This incident has changed/ })
+    .waitFor();
+  assert.equal(
+    await page.locator("[name=description]").inputValue(),
+    "Local draft",
+  );
+  await click("Discard draft and refresh");
+  await visible("Updated payments");
+  await click("Edit");
   await page.locator("[name=severity]").selectOption("High");
   await page.locator("[name=assigneeId]").selectOption({ label: "Kai Chen" });
   await click("Save changes");

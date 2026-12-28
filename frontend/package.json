@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test:browser": "node tests/ui.cjs",
     "build": "vite build"
   },
   "dependencies": {
