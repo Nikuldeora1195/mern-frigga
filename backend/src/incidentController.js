@@ -22,7 +22,7 @@ module.exports = ({ route, auth, member }) => {
     .object({
       title: text(200),
       description: text(10000),
-      affectedService: text(200).optional(),
+      affectedService: z.string().trim().max(200).optional(),
       severity: z.enum(severities).optional(),
       assigneeId: id.optional().nullable(),
     })
@@ -95,7 +95,7 @@ module.exports = ({ route, auth, member }) => {
       const [rows, total] = await Promise.all([
         Incident.find(q)
           .populate("assignee reporter", "displayName email")
-          .sort({ createdAt: -1 })
+          .sort({ createdAt: -1, _id: -1 })
           .skip((page - 1) * limit)
           .limit(limit),
         Incident.countDocuments(q),
@@ -209,7 +209,7 @@ module.exports = ({ route, auth, member }) => {
             kind === "comments" ? "author" : "actor",
             "displayName email",
           )
-          .sort({ createdAt: 1 })
+          .sort({ createdAt: 1, _id: 1 })
           .skip((page - 1) * limit)
           .limit(limit),
         Model.countDocuments(q),
@@ -291,12 +291,12 @@ module.exports = ({ route, auth, member }) => {
           ]),
           Incident.find(q)
             .populate("assignee", "displayName")
-            .sort({ createdAt: -1 })
+            .sort({ createdAt: -1, _id: -1 })
             .limit(5),
           Activity.find(q)
             .populate("incident", "reference title")
             .populate("actor", "displayName")
-            .sort({ createdAt: -1 })
+            .sort({ createdAt: -1, _id: -1 })
             .limit(8),
         ]);
       output(res, {

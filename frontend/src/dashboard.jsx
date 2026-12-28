@@ -39,7 +39,7 @@ export default function Dashboard({ base, open, list, members }) {
           ["Total incidents", d.total, Layers],
           ["Active incidents", d.active, Radio],
           ["Critical incidents", d.critical, TriangleAlert],
-          ["Resolved", d.resolved, CheckCircle],
+          ["Resolved or closed", d.resolved, CheckCircle],
           ["Avg. resolution time", time, Clock],
         ].map(([label, n, Icon]) => (
           <div key={label} className="metric">

@@ -27,6 +27,7 @@ module.exports = ({ route, auth, member, admin }) => {
       q = { user: req.user._id },
       [rows, total] = await Promise.all([
         Membership.find(q)
+          .sort({ createdAt: 1, _id: 1 })
           .populate("workspace")
           .skip((page - 1) * limit)
           .limit(limit),
@@ -68,6 +69,7 @@ module.exports = ({ route, auth, member, admin }) => {
         q = { workspace: req.workspaceId },
         [rows, total] = await Promise.all([
           Membership.find(q)
+            .sort({ createdAt: 1, _id: 1 })
             .populate("user", "email displayName")
             .skip((page - 1) * limit)
             .limit(limit),

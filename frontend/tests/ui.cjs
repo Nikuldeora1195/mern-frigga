@@ -53,6 +53,10 @@ async function run() {
   await visible("1–10 of 12");
   await click("Next");
   await visible("11–12 of 12");
+  await page.locator("tbody button").first().click();
+  await visible("Incident information");
+  await page.locator(".detailActions").getByText("Incidents").click();
+  await visible("11–12 of 12");
   await fill("search", "INC-0001");
   await visible("1–1 of 1");
   await page.locator("[name=severity]").selectOption("Low");
@@ -64,6 +68,13 @@ async function run() {
   await visible("1–2 of 2");
   await click("Checkout requests timing out");
   await visible("Incident information");
+  await page.locator(".detailActions").getByText("Incidents").click();
+  await visible("1–2 of 2");
+  assert.equal(
+    await page.locator("[name=status]").inputValue(),
+    "Investigating",
+  );
+  await click("Checkout requests timing out");
   await click("Edit");
   await page.locator("[name=severity]").selectOption("High");
   await page.locator("[name=assigneeId]").selectOption({ label: "Kai Chen" });

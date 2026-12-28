@@ -6,7 +6,7 @@ import { api, all, useLoad } from "./api";
 import { Form, Pending, Badge, Avatar, Modal, Logo } from "./ui";
 import { Members, Settings } from "./team";
 import Dashboard from "./dashboard";
-import { List, Detail, Editor } from "./incidents";
+import { Incidents, Editor } from "./incidents";
 import "./style.css";
 
 const invitationToken = () =>
@@ -294,10 +294,8 @@ function App() {
                 Sign out
               </button>
             </section>
-          ) : id ? (
-            <Detail {...props} key={id} id={id} back={() => open("")} />
           ) : (
-            <List {...props} />
+            <Incidents {...props} id={id} />
           )}
         </div>
       </Shell>

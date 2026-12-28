@@ -46,7 +46,8 @@ export function Table({ rows, open, filtered, clear }) {
               <td>
                 <button className="link">{i.title}</button>
                 <small>
-                  <code>{i.reference}</code> · {i.affectedService}
+                  <code>{i.reference}</code>
+                  {i.affectedService && " · " + i.affectedService}
                 </small>
               </td>
               <td>
@@ -93,16 +94,23 @@ export function Table({ rows, open, filtered, clear }) {
     </Empty>
   );
 }
-export function List({ base, members, open, version }) {
-  const initial = {
-    page: 1,
-    limit: 10,
-    search: "",
-    status: "",
-    severity: "",
-    assigneeId: "",
-  };
+const initial = {
+  page: 1,
+  limit: 10,
+  search: "",
+  status: "",
+  severity: "",
+  assigneeId: "",
+};
+export function Incidents({ id, ...props }) {
   const [query, set] = useState(initial);
+  return id ? (
+    <Detail {...props} id={id} key={id} back={() => props.open("")} />
+  ) : (
+    <List {...props} query={query} set={set} />
+  );
+}
+function List({ base, members, open, query, set }) {
   const filtered = Boolean(
     query.search || query.status || query.severity || query.assigneeId,
   );
@@ -113,7 +121,7 @@ export function List({ base, members, open, version }) {
     base +
     "/incidents?" +
     new URLSearchParams({ ...query, search: query.search.trim() });
-  const state = useLoad(path + ":" + version, () => api(path));
+  const state = useLoad(path, () => api(path));
   const total = state.data?.pagination.total;
   return (
     <section className="records">
@@ -163,8 +171,8 @@ export function List({ base, members, open, version }) {
           {total > 0 && (
             <div className="pages">
               <span>
-                {(query.page - 1) * 10 + 1}–{Math.min(query.page * 10, total)}{" "}
-                of {total}
+                {(query.page - 1) * query.limit + 1}–
+                {Math.min(query.page * query.limit, total)} of {total}
               </span>
               <button
                 className="outline"
@@ -174,10 +182,12 @@ export function List({ base, members, open, version }) {
                 <ChevronLeft />
                 Previous
               </button>
-              {query.page} / {Math.ceil(total / 10)}
+              {query.page} / {Math.ceil(total / query.limit)}
               <button
                 className="outline"
-                disabled={query.page * 10 >= state.data.pagination.total}
+                disabled={
+                  query.page * query.limit >= state.data.pagination.total
+                }
                 onClick={() => set({ ...query, page: query.page + 1 })}
               >
                 Next
@@ -240,9 +250,8 @@ export function Editor({ base, members, close, done, item = {}, refresh }) {
           />
         </label>
         <label>
-          Affected service
+          Affected service (optional)
           <input
-            required
             placeholder="Service or component"
             name="affectedService"
             maxLength={200}
@@ -285,7 +294,7 @@ export function Editor({ base, members, close, done, item = {}, refresh }) {
     </Modal>
   );
 }
-export function Detail({ base, id, members, back, notify }) {
+function Detail({ base, id, members, back, notify }) {
   const path = base + "/incidents/" + id;
   const state = useLoad(path, () =>
     Promise.all([api(path), all(path + "/comments"), all(path + "/activity")]),
