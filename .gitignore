@@ -1,6 +1,47 @@
+# Dependencies, builds and test output
 node_modules/
 dist/
+build/
+coverage/
+.vite/
+.cache/
+playwright-report/
+test-results/
+
+# Local configuration and credentials
 .env
-.local-db/
 .env.*
 !.env.example
+.npmrc
+credentials
+credentials.*
+*-credentials.json
+service-account*.json
+*firebase-adminsdk*.json
+secrets/
+secrets.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+
+# Development databases and dumps
+.local-db/
+data/db/
+*.wt
+*.bson
+*.sqlite*
+*.db
+
+# Temporary files and logs
+tmp/
+temp/
+*.tmp
+*.temp
+*.log
+*.swp
+*~
+.DS_Store
+Thumbs.db
