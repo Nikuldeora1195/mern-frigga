@@ -1,9 +1,15 @@
 **
-!backend/
 !backend/package*.json
 !backend/src/**
-!frontend/
 !frontend/package*.json
 !frontend/*.js
 !frontend/index.html
 !frontend/src/**
+
+
+**/node_modules
+**/.env*
+**/dist
+**/.local-db
+**/*.pem
+**/*.key
