@@ -180,6 +180,9 @@ export function Timeline({ events, members, open }) {
               {
                 incident_created: "reported an incident",
                 comment_added: "added a comment",
+                title_changed: "changed the title",
+                description_changed: "updated the description",
+                service_changed: "changed the affected service",
                 status_changed: "changed status",
                 severity_changed: "changed severity",
                 assignee_changed: "changed assignment",
@@ -193,13 +196,20 @@ export function Timeline({ events, members, open }) {
                 {e.incident.reference}
               </button>
             )}
-            {after !== undefined && (
-              <div>
-                {e.event === "assignee_changed"
-                  ? person(before) + " → " + person(after)
-                  : before + " → " + after}
-              </div>
-            )}
+            {after !== undefined &&
+              (e.event === "description_changed" ? (
+                <details>
+                  <summary>View changes</summary>
+                  <p>Before: {before}</p>
+                  <p>After: {after}</p>
+                </details>
+              ) : (
+                <div>
+                  {e.event === "assignee_changed"
+                    ? person(before) + " → " + person(after)
+                    : before + " → " + after}
+                </div>
+              ))}
             <small>{date(e.createdAt)}</small>
           </div>
         </div>

@@ -2,7 +2,10 @@ const { z } = require("zod");
 const roles = ["Admin", "Member"],
   severities = ["Low", "Medium", "High", "Critical"],
   statuses = ["Open", "Investigating", "Resolved", "Closed"];
-const id = z.string().regex(/^[a-f\d]{24}$/i, "Invalid identifier"),
+const id = z
+    .string()
+    .regex(/^[a-f\d]{24}$/i, "Invalid identifier")
+    .toLowerCase(),
   text = (max) => z.string().trim().min(1).max(max);
 const safeUser = (u) => ({
   id: String(u._id),

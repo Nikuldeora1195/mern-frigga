@@ -78,7 +78,18 @@ async function run() {
     path = w + suffix;
   await send(other + suffix, b.token, null, 404);
   await send(other + suffix + "/comments", b.token, { body: "x" }, 404);
-  const patch = (data, status) => send(path, b.token, data, status, "patch");
+  let revision = 0;
+  const patch = async (data, status = 200) => {
+    const result = await send(
+      path,
+      b.token,
+      { revision, ...data },
+      status,
+      "patch",
+    );
+    if (status === 200) revision = result.revision;
+    return result;
+  };
   await patch({ status: "Resolved", severity: "Low" }, 409);
   expect((await send(path + "/activity", a.token)).length).toBe(1);
   await patch({
@@ -88,6 +99,21 @@ async function run() {
   });
   expect((await patch({ status: "Resolved" })).resolvedAt).toBeTruthy();
   expect((await patch({ status: "Closed" })).closedAt).toBeTruthy();
+  const concurrent = await Promise.all(
+    [a, b].map((account, n) =>
+      request
+        .patch("/api/v1" + path)
+        .set("Authorization", "Bearer " + account.token)
+        .send({ revision, title: "Latency [api] " + n }),
+    ),
+  );
+  expect(concurrent.map((r) => r.status).sort()).toEqual([200, 409]);
+  expect(concurrent.find((r) => r.status === 409).body.error.code).toBe(
+    "STALE_INCIDENT",
+  );
+  expect((await send(path, a.token)).title).toBe(
+    concurrent.find((r) => r.status === 200).body.data.title,
+  );
   await send(path + "/comments", b.token, { body: "Recovered" }, 201);
   expect((await send(path + "/comments", a.token))[0].body).toBe("Recovered");
   expect(

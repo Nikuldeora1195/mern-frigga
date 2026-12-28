@@ -192,19 +192,41 @@ export function List({ base, members, open, version }) {
     </section>
   );
 }
-export function Editor({ base, members, close, done, item = {} }) {
+export function Editor({ base, members, close, done, item = {}, refresh }) {
+  const [conflict, setConflict] = useState(false);
   return (
     <Modal title={item.id ? "Edit incident" : "New incident"} close={close}>
       <Form
         label={item.id ? "Save changes" : "Create incident"}
         save={async (fields) => {
           fields.assigneeId ||= null;
-          const result = await api(
-            base + "/incidents" + (item.id ? "/" + item.id : ""),
-            item.id ? "PATCH" : "POST",
-            fields,
-          );
-          done(result.id);
+          if (item.id) {
+            const original = {
+              ...item,
+              assigneeId: item.assignee?._id || null,
+            };
+            for (const key of Object.keys(fields)) {
+              if (typeof fields[key] === "string")
+                fields[key] = fields[key].trim();
+              if (fields[key] === original[key]) delete fields[key];
+            }
+            if (!Object.keys(fields).length) {
+              close();
+              return;
+            }
+            fields.revision = item.revision;
+          }
+          try {
+            const result = await api(
+              base + "/incidents" + (item.id ? "/" + item.id : ""),
+              item.id ? "PATCH" : "POST",
+              fields,
+            );
+            done(result.id);
+          } catch (error) {
+            if (error.code === "STALE_INCIDENT") setConflict(true);
+            throw error;
+          }
         }}
       >
         <label>
@@ -255,6 +277,11 @@ export function Editor({ base, members, close, done, item = {} }) {
           />
         </label>
       </Form>
+      {conflict && (
+        <button className="outline" onClick={refresh}>
+          Discard draft and refresh
+        </button>
+      )}
     </Modal>
   );
 }
@@ -263,6 +290,7 @@ export function Detail({ base, id, members, back, notify }) {
   const state = useLoad(path, () =>
     Promise.all([api(path), all(path + "/comments"), all(path + "/activity")]),
   );
+  const [stale, setStale] = useState("");
   const [busy, setBusy] = useState(false);
   const [edit, set] = useState(false);
   if (!state.data)
@@ -276,6 +304,7 @@ export function Detail({ base, id, members, back, notify }) {
     next = statuses[statuses.indexOf(i.status) + 1];
   function saved(message) {
     set(false);
+    setStale("");
     notify(message);
     state.refresh();
   }
@@ -298,10 +327,14 @@ export function Detail({ base, id, members, back, notify }) {
               if (!confirm("Move " + i.reference + " to " + next + "?")) return;
               setBusy(true);
               try {
-                await api(path, "PATCH", { status: next });
+                await api(path, "PATCH", {
+                  status: next,
+                  revision: i.revision,
+                });
                 saved("Status updated");
               } catch (e) {
-                notify(e.message);
+                if (e.code === "STALE_INCIDENT") setStale(e.message);
+                else notify(e.message);
               } finally {
                 setBusy(false);
               }
@@ -312,6 +345,17 @@ export function Detail({ base, id, members, back, notify }) {
           </button>
         )}
       </div>
+      {stale && (
+        <div role="alert">
+          {stale}
+          <button
+            className="outline"
+            onClick={() => saved("Refreshing incident")}
+          >
+            Refresh incident
+          </button>
+        </div>
+      )}
       <div className="split detail">
         <div>
           <section>
@@ -397,6 +441,7 @@ export function Detail({ base, id, members, back, notify }) {
         <Editor
           {...{ base, members }}
           item={i}
+          refresh={() => saved("Refreshing incident")}
           close={() => set(false)}
           done={() => saved("Changes saved")}
         />

@@ -19,9 +19,12 @@ export async function api(path, method = "GET", body) {
   }
   const json = await response.json();
   if (!response.ok)
-    throw Error(
-      json.error.details?.map((d) => d.path + " " + d.message).join(", ") ||
-        json.error.message,
+    throw Object.assign(
+      Error(
+        json.error.details?.map((d) => d.path + " " + d.message).join(", ") ||
+          json.error.message,
+      ),
+      { code: json.error.code, status: response.status },
     );
   return json.pagination ? json : json.data;
 }

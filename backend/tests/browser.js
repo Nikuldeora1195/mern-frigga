@@ -31,7 +31,8 @@ async function smoke() {
   await click("Edit");
   await fill("title", "Updated checkout");
   await click("Save changes");
-  await page.getByText("Updated checkout").waitFor();
+  await page.getByRole("heading", { name: "Updated checkout" }).waitFor();
+  await page.getByText("Browser smoke test → Updated checkout").waitFor();
   page.on("dialog", (d) => d.accept());
   await click("Move to Investigating");
   await click("Move to Resolved");

@@ -131,21 +131,34 @@ module.exports = ({ route, auth, member }) => {
       const v = valid(
           input
             .partial()
-            .extend({ status: z.enum(statuses).optional() })
+            .extend({
+              status: z.enum(statuses).optional(),
+              revision: z.number().int().nonnegative(),
+            })
             .strict()
-            .refine((x) => Object.keys(x).length > 0),
+            .refine((x) => Object.keys(x).length > 1),
           req.body,
         ),
         i = await find(req);
+      // writeService holds the workspace write lock and re-reads on transaction retry.
+      if (i.revision !== v.revision)
+        throw Object.assign(
+          Error(
+            "This incident has changed. Refresh to review the latest version before editing again.",
+          ),
+          { status: 409, code: "STALE_INCIDENT" },
+        );
       if (v.assigneeId !== undefined) {
         await checkAssignee(req.workspaceId, v.assigneeId);
         const before = i.assignee?.id || null;
-        i.assignee = v.assigneeId;
-        if (before !== v.assigneeId)
+
+        if (before !== v.assigneeId) {
+          i.assignee = v.assigneeId;
           await log(i, req.user._id, "assignee_changed", {
             before,
             after: v.assigneeId || null,
           });
+        }
       }
       if (v.severity && v.severity !== i.severity) {
         await log(i, req.user._id, "severity_changed", {
@@ -169,8 +182,19 @@ module.exports = ({ route, auth, member }) => {
         if (v.status === "Closed") i.closedAt = new Date();
       }
       for (const k of ["title", "description", "affectedService"])
-        if (v[k] !== undefined) i[k] = v[k];
-      await i.save();
+        if (v[k] !== undefined && v[k] !== i[k]) {
+          await log(
+            i,
+            req.user._id,
+            k === "affectedService" ? "service_changed" : k + "_changed",
+            { before: i[k], after: v[k] },
+          );
+          i[k] = v[k];
+        }
+      if (i.isModified()) {
+        i.revision += 1;
+        await i.save();
+      }
       return serial(i);
     },
   );

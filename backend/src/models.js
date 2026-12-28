@@ -50,6 +50,7 @@ const incident = new Schema(
       ref: "Workspace",
       required: true,
     },
+    revision: { type: Number, default: 0 },
     reference: { type: String, required: true },
     creator: { type: Schema.Types.ObjectId, ref: "User", required: true },
     reporter: { type: Schema.Types.ObjectId, ref: "User", required: true },
