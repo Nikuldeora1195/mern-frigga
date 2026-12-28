@@ -1,82 +1,141 @@
 # OpsDesk
 
-Incident management for engineering and IT teams. Register, create a workspace and invite teammates using a private link. Members can triage incidents, assign owners, comment and follow the audit history. Admins can rename the workspace, change roles and remove members. Reassign incidents before removing an owner. The last admin must remain.
+OpsDesk helps small engineering and IT teams respond to service incidents. When a checkout request starts timing out, responders can see who owns the issue, what changed, and which mitigation the team has already tried. The incident, discussion and change history stay together through resolution.
 
-## Invitations and sessions
+![Workspace overview with incident counts, severity distribution, status and recent incidents](docs/screenshots/dashboard.png)
 
-In Team, choose **Invite member**, specify the intended email and role, then generate and copy the link. Send it privately through a trusted channel after confirming the recipient's identity. Only the creation dialog shows the link. A replacement invalidates the previous link for that workspace and email. Revoke unused links from Team. Removing or demoting the issuing admin also invalidates their pending invitations.
+[Dark mode](docs/screenshots/dark.png) · [Incident list](docs/screenshots/incidents.png) · [Team management](docs/screenshots/team.png) · [Mobile view](docs/screenshots/mobile.png)
 
-The recipient opens the link, registers or signs in with the matching email, then explicitly accepts. Use **Switch account** if needed. Links expire after 24 hours and work once. The link fragment carries a secret. Keep links out of logs, screenshots and shared browser history. OpsDesk stores only its SHA-256 digest. Registration and manual delivery do **not** independently verify email ownership. Anyone who controls both the matching account and the link could accept it. Review existing memberships on upgrade, since invitations do not retroactively verify them.
+## Run locally with Docker
 
-JWTs are held in sessionStorage and backed by separate expiring MongoDB sessions. Successful logout invalidates the current session, including copies of its bearer token. Other sessions remain valid. Users must sign in again after upgrading from stateless JWTs. If the logout request fails, local sign-out alone cannot revoke a copied token.
-
-## Local setup on Windows
-
-Use Node.js 22.14+ and npm. Start each PowerShell terminal in the repository root. The first database or integration run downloads a MongoDB binary (about 882 MB here). No system MongoDB installation is needed.
-
-In terminal 1 install dependencies, build the UI and start the development replica set.
+Use Docker Desktop with Linux containers and Compose v2. Run the PowerShell commands from the repository root. The first command creates a temporary signing key without displaying it.
 
 ```powershell
+$env:JWT_SECRET = [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")
+docker compose up --build --wait
+Invoke-RestMethod http://127.0.0.1:5000/api/health
+```
+
+Open [OpsDesk](http://127.0.0.1:5000), register and create a workspace. The [Compose configuration](compose.yaml) starts the app and a private, single-node MongoDB 7 replica set. It waits for a writable primary before starting the app. If port 5000 is busy, set `$env:OPSDESK_PORT` before startup and adjust the URL.
+
+Run `docker compose down` in the same shell to stop the stack. The database volume persists. Keep the signing key stable between starts to retain sessions. This setup is for local use only.
+
+## Incident workflow
+
+1. Create an incident with a title, impact description, severity and optional service and assignee. Each workspace issues its own references, such as `INC-0001`.
+2. Find it by reference, title or service. Combine status, severity and assignee filters. Returning from details restores the list position and filters.
+3. Assign an owner, post updates and advance **Open → Investigating → Resolved → Closed**. The server records resolution and closure times. Repeating the current status at the current revision is a no-op. Closed is terminal. There is no deletion action.
+4. Review all-time workspace metrics. Active counts Open and Investigating. Critical includes all statuses. Average resolution time measures creation to resolution for records with a resolution timestamp.
+
+![Incident details with the next valid action, owner, discussion and activity timeline](docs/screenshots/detail.png)
+
+All six screenshots come from the running app with the synthetic Acme Engineering dataset.
+
+## Architecture
+
+React 18, Vite, Tailwind CSS and Lucide provide the responsive light and dark interfaces. Node.js, Express, Zod and Mongoose 9 serve the API and persist data in MongoDB. The production image serves the compiled UI and API from one origin.
+
+```mermaid
+flowchart LR
+  UI[React client] -->|JSON and bearer JWT| API[Express /api/v1]
+  API --> Access[Session and workspace checks]
+  Access --> Controllers[Controllers and Zod validation]
+  Controllers -->|Reads| Models[Mongoose models]
+  Controllers -->|Workspace writes| Tx[Transaction service]
+  Tx --> Models
+  Models --> DB[(MongoDB replica set)]
+```
+
+- **Workspace isolation.** The API checks membership and scopes resource queries to the workspace. Assignees must belong to it. Admins manage access and settings. The last admin cannot leave or be demoted. Reassign a member's incidents before removal.
+- **Invitations.** In Team, generate a link for an email and role. Copy it once and deliver it privately. The recipient signs in with that email and accepts. Only a SHA-256 digest of the random token is stored. Links expire after 24 hours, work once and can be revoked. Reissuing a link or removing the issuing admin's privileges invalidates the old link.
+- **Authentication.** Passwords use bcrypt. JWTs in session storage reference expiring server-side sessions. Successful logout revokes only that session, including copies of its token. Authentication storage failures return a server error instead of invalidating credentials.
+- **Concurrent edits.** The client sends changed fields and the incident revision. A stale revision returns HTTP 409 and preserves the draft. Copy any changes you want to keep before refreshing. Workspace transactions commit changes and activity together, including comments, assignments, severity, status and content edits.
+
+See the [API and data contracts](docs/ARCHITECTURE.md) for request formats, indexes and permission rules.
+
+| Directory | Contents |
+| --- | --- |
+| [backend/src](backend/src) | Server, auth, controllers, schemas, transactions and seed |
+| [backend/tests](backend/tests) | Jest, Supertest, database workflows and browser smoke test |
+| [frontend/src](frontend/src) | React screens, shared UI, styles and API client |
+| [frontend/tests](frontend/tests) | Multi-session Edge regression suite |
+| [docs](docs) | Architecture, development record, review and screenshots |
+
+## Native installation and demo
+
+Use Node.js 22.14+ and npm. These examples use Windows PowerShell. Start both terminals at the repository root. The database helper downloads a MongoDB binary on first use and stores local data in `backend/.local-db`. Keep the unauthenticated loopback port 27018 private.
+
+**Terminal 1** — install dependencies, build the client and leave the replica set running.
+
+```powershell
+npm.cmd --prefix backend ci
 npm.cmd --prefix frontend ci
 npm.cmd --prefix frontend run build
-npm.cmd --prefix backend ci
 npm.cmd --prefix backend run db
 ```
 
-Wait for “Local replica set ready”. Keep this terminal open. Data lives in the ignored backend/.local-db directory. The local database uses loopback port 27018 without authentication. Keep this port private.
-
-In terminal 2 run
+**Terminal 2** — after “Local replica set ready”, configure the API. Check any existing [backend environment](backend/.env.example) points to the intended development database.
 
 ```powershell
 cd backend
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
 $env:JWT_SECRET = node -p "require('node:crypto').randomBytes(48).toString('hex')"
-npm.cmd start
 ```
 
-Open http://localhost:5000. For stable sessions across terminals put a unique random key of at least 24 characters in backend/.env and omit the temporary environment override. The placeholder is rejected. If using an existing .env, check MONGODB_URI. Workspace writes require a MongoDB replica set or Atlas.
-
-For hot reload use `npm.cmd run dev` in backend and `npm.cmd --prefix frontend run dev` from the root. Open http://localhost:5173. Vite proxies /api to port 5000. frontend/.env.example documents the default same-origin path.
-
-## Optional demo
-
-Use a dedicated development database. In terminal 2 after configuration and before npm start, run these commands from backend.
+Optionally seed a dedicated development database **before** starting the server. Choose 8 or more characters, up to 72 UTF-8 bytes. The seed rejects production mode and refuses to overwrite demo accounts.
 
 ```powershell
-$env:DEMO_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Choose demo password' -AsSecureString)).Password
-npm.cmd run seed
-Remove-Item Env:DEMO_PASSWORD
+$env:DEMO_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Demo password' -AsSecureString)).Password
+try { npm.cmd run seed } finally { Remove-Item Env:DEMO_PASSWORD }
 ```
 
-Choose at least 8 characters and at most 72 UTF-8 bytes. Sign in as alex@opsdesk.demo (Admin), sam@opsdesk.demo or kai@opsdesk.demo (Members). The transaction creates Acme Engineering, 12 incidents, comments and timeline events. It refuses to overwrite existing demo accounts.
+Run `npm.cmd start` in terminal 2. Open [the app](http://127.0.0.1:5000). The seed creates 12 incidents with comments and activity. Sign in with your chosen password as `alex@opsdesk.demo` (Admin), `sam@opsdesk.demo` or `kai@opsdesk.demo` (Members).
 
-## Architecture
+For hot reload, use `npm.cmd run dev` in backend and `npm.cmd --prefix frontend run dev` from the root in another terminal. Vite proxies `/api` to port 5000.
 
-React, Vite and Tailwind power the dashboard, list, details, team and profile views. frontend/src/api.js handles requests and pagination. Search titles, references and services. Filter by status, severity and assignee.
+## Configuration and production startup
 
-Express serves frontend/dist and /api/v1. GET /api/health reports database connectivity. Middleware checks bearer JWTs and workspace membership. Controllers validate with Zod. Mongoose schemas define unique email, membership and incident reference indexes plus workspace-scoped query indexes. The write service uses a workspace revision inside MongoDB transactions to serialize mutations. Changes, comments and activity commit together. References increment per workspace.
+| Variable | Purpose or default |
+| --- | --- |
+| `MONGODB_URI` | Required. Use a replica set or Atlas for transactions. |
+| `JWT_SECRET` | Required. Use a unique high-entropy key of at least 24 characters. The example placeholder is rejected. |
+| `JWT_EXPIRES_IN` | Session lifetime, default `8h` |
+| `PORT` | Express port, default `5000` |
+| `AUTH_RATE_LIMIT`, `AUTH_WINDOW_MS` | Login and registration share 20 requests per client per 900000 ms by default. |
+| `VITE_API_BASE_URL` | Build-time API base, default `/api`. See [frontend example](frontend/.env.example). |
+| `DEMO_PASSWORD` | Native development seed only |
+| `OPSDESK_PORT` | Local Compose host port, default `5000` |
 
-Open → Investigating → Resolved → Closed. Resolving and closing record server timestamps. Active includes Open and Investigating. “Resolved or closed” includes both terminal and resolved incidents. Critical counts all Critical records. Mean resolution time includes all incidents with resolvedAt. Incident deletion is not implemented. Affected service is optional. Editing sends changed fields and the loaded revision. On a conflict, copy any draft you want to keep before refreshing and reapplying it. Repeating the current status with a current revision is a no-op. See [API contracts](docs/ARCHITECTURE.md).
+The [Dockerfile](Dockerfile) builds the UI, installs only production backend dependencies and runs as the non-root Node user. For a production-style start, inject `MONGODB_URI` and a stable `JWT_SECRET` into the shell through a secret manager. Use an authenticated replica set reachable from the container and terminate HTTPS at a reverse proxy.
+
+```powershell
+docker build -t opsdesk:release .
+docker run -d --name opsdesk -p 127.0.0.1:5000:5000 --env MONGODB_URI --env JWT_SECRET opsdesk:release
+Invoke-RestMethod http://127.0.0.1:5000/api/health
+```
+
+The health endpoint reports 200 when MongoDB is connected and 503 otherwise. The local Compose check also exercised transactional writes. No public deployment was performed.
 
 ## Verification
 
-From the root with dependencies installed and the UI built run
+Install both dependency trees first. The browser suites require Microsoft Edge and a current frontend build. Database tests and browser runs use disposable replica sets.
 
-```powershell
-npm.cmd --prefix backend test
-npm.cmd --prefix backend run test:browser
-npm.cmd --prefix frontend run test:browser
-npm.cmd --prefix frontend run build
-npm.cmd --prefix backend audit
-npm.cmd --prefix frontend audit
-```
+| Command from repository root | Release check |
+| --- | --- |
+| `npm.cmd --prefix backend test` | 11 tests passed across 3 Jest suites |
+| `npm.cmd --prefix frontend run build` | Production build passed |
+| `npm.cmd --prefix backend run test:browser` | Edge smoke test passed |
+| `npm.cmd --prefix frontend run test:browser` | Edge workflow suite passed, including invitations and conflicting edits |
+| `npm.cmd --prefix backend audit` | 0 vulnerabilities reported |
+| `npm.cmd --prefix frontend audit` | 0 vulnerabilities reported |
+| `docker compose up --build --wait` | Both services healthy. Registration, workspace and incident creation returned 201. |
 
-Jest runs the foundation suite plus a Supertest workflow in a native Node process to keep driver types outside Jest's VM. It checks authentication, roles, concurrent references, lifecycle, comments, isolation, filtering and metrics. Both browser suites need Microsoft Edge and dependencies installed in both directories. The frontend suite (also available as `npm.cmd --prefix backend run test:ui`) exercises real sessions, invitation acceptance, conflicting edits, roles, filters and responsive layouts. Database tests and browser runs use temporary replica sets independent of .env data.
+## Limitations
 
-## Deployment and limitations
+Manual invitations do not independently verify email ownership. Confirm the recipient before sharing links. Registration outcomes can still reveal whether an email is registered. Rate limits are process-local and use the direct peer address. Apply client-specific limits at a trusted proxy for deployments with multiple instances or shared proxy addresses.
 
-Run `docker build -t opsdesk .` to package the built UI and non-root Express server. Supply PORT (default 5000), MONGODB_URI for a secured replica set, JWT_SECRET and JWT_EXPIRES_IN (default 8h) via the deployment environment. Terminate HTTPS and apply auth rate limits at the reverse proxy. Monitor /api/health.
+The UI refreshes on navigation or reload. Member and history views load all pages, and writes serialize per workspace. The design targets small teams. Profiles are read-only. Automated email, password recovery and external paging are outside the current scope.
 
-Login and registration share a per-client limit of 20 requests per 15 minutes. Configure AUTH_RATE_LIMIT and AUTH_WINDOW_MS (default 900000, range 1000–86400000). The limiter uses process memory and the direct peer address. Restarts reset counts and replicas do not share them. Behind a proxy, clients can share its quota. Enforce client-specific limits at a trusted edge and review proxy addressing before deployment. The API returns 429 with Retry-After on exhaustion.
+## Development record
 
-Profiles are read-only. Changes from other sessions appear on reload or navigation. Member and history views load all pages. Per-workspace write serialization favors small teams. Automatic email delivery, password reset and external paging are outside this MVP. Registration errors use neutral wording, but success and duplicate registration remain distinguishable.
+Prepared for the Frigga Cloud Labs MERN assessment. See [CodeZero usage](docs/CODEZERO_USAGE.md) and the [original engineering review](docs/reviews/CODEZERO_ENGINEERING_REVIEW.md). The review describes commit `7909a66` before the security and concurrency fixes.
