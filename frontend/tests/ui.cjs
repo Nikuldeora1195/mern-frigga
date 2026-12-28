@@ -1,0 +1,61 @@
+// Run from the repository root after building frontend/dist.
+const backend = require("node:module").createRequire(
+  require("node:path").resolve(__dirname, "../../backend/package.json"),
+);
+const { chromium } = backend("playwright-core");
+const { MongoMemoryReplSet } = backend("mongodb-memory-server-core");
+const mongoose = backend("mongoose");
+const { randomUUID } = require("crypto");
+const assert = require("node:assert/strict");
+let db, browser, server;
+async function run() {
+  db = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  await mongoose.connect(db.getUri());
+  const password = randomUUID();
+  await backend("./src/seed").seed(password);
+  server = backend("./src/app")
+    .createApp({ jwtSecret: randomUUID() })
+    .listen(0, "127.0.0.1");
+  browser = await chromium.launch({ channel: "msedge", headless: true });
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  const visible = (text) =>
+    page.getByText(text, { exact: true }).first().waitFor();
+  const fill = (name, value) => page.locator("[name=" + name + "]").fill(value);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("http://127.0.0.1:" + server.address().port);
+  await fill("email", "alex@opsdesk.demo");
+  await fill("password", password);
+  await click("Sign in");
+  await visible("Recent incidents");
+  await click("Toggle sidebar");
+  await click("Use dark theme");
+  await page.reload();
+  await visible("Recent incidents");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  assert.equal(await page.locator(".compact aside").count(), 1);
+  await click("Toggle sidebar");
+  await click("Account menu");
+  await page.locator("#profile button").first().click();
+  await page.locator(".content").getByText("alex@opsdesk.demo").waitFor();
+  await click("Overview");
+  await visible("Recent incidents");
+  await click("Use light theme");
+  assert.deepEqual(errors, []);
+  console.log("UI checks passed");
+}
+run()
+  .catch((e) => {
+    console.error(e);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await browser?.close();
+    server?.close();
+    await mongoose.disconnect();
+    await db?.stop();
+  });

@@ -1,15 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  LayoutDashboard,
-  Users,
-  Plus,
-  LogOut,
-  Menu,
-  AlertCircle,
-  User,
-  Building2,
-} from "lucide-react";
+import { Plus, Info, X } from "lucide-react";
+import { Shell, Theme } from "./shell";
 import { api, all, useLoad } from "./api";
 import { Form, Pending, Select, Avatar, Modal, Logo } from "./ui";
 import Dashboard from "./dashboard";
@@ -20,6 +12,7 @@ function Auth() {
   const [register, toggle] = useState(false);
   return (
     <main className="auth">
+      <Theme />
       <section>
         <Logo />
         <h1>{register ? "Create your account" : "Welcome back"}</h1>
@@ -149,7 +142,6 @@ function App() {
   );
   const [selected, choose] = useState(""),
     [modal, show] = useState(""),
-    [menu, expand] = useState(false),
     [view, set] = useState("Overview"),
     [id, select] = useState(""),
     [toast, notify] = useState("");
@@ -168,7 +160,7 @@ function App() {
   function go(page, incident = "") {
     set(page);
     select(incident);
-    expand(false);
+
     show("");
   }
   const open = (value) => go("Incidents", value);
@@ -199,6 +191,7 @@ function App() {
   if (!workspace)
     return (
       <main className="auth">
+        <Theme />
         <section>
           <Logo />
           <h1>Your first workspace</h1>
@@ -215,64 +208,11 @@ function App() {
   const props = { base, members, open, notify };
   return (
     <>
-      <aside className={menu ? "visible" : ""}>
-        <Logo />
-        <Select
-          placeholder={undefined}
-          aria-label="Workspace"
-          items={spaces.map((w) => ({ ...w, displayName: w.name }))}
-          value={workspace.id}
-          onChange={(e) => {
-            choose(e.target.value);
-            go("Overview");
-          }}
-        />
-        <button onClick={() => show("Workspace")}>
-          <Plus /> Create workspace
-        </button>
-        <small>WORKSPACE</small>
-        {[
-          ["Overview", LayoutDashboard],
-          ["Incidents", AlertCircle],
-          ["Team", Users],
-          ["Profile", User],
-        ].map(([label, Icon]) => (
-          <button
-            className={view === label ? "active" : ""}
-            key={label}
-            onClick={() => go(label)}
-          >
-            <Icon />
-            {label}
-          </button>
-        ))}
-        <footer>
-          <button onClick={() => go("Profile")}>
-            <Avatar name={user.displayName} />
-            {user.displayName}
-          </button>
-          <button onClick={logout}>
-            <LogOut /> Sign out
-          </button>
-        </footer>
-      </aside>
-      {menu && <div className="veil" onClick={() => expand(false)} />}
-      <main className="workspace" key={base}>
-        <header>
-          <button
-            aria-label="Menu"
-            className="plain mobile"
-            onClick={() => expand(true)}
-          >
-            <Menu />
-          </button>
-          <Building2 />
-          {workspace.name} / {view}
-          <button className="plain" onClick={() => go("Profile")}>
-            <Avatar name={user.displayName} />
-          </button>
-        </header>
-        <div className="content">
+      <Shell
+        {...{ workspace, spaces, choose, user, view, id, go, logout }}
+        create={() => show("Workspace")}
+      >
+        <div className="content" key={base}>
           <div className="row">
             <h1>{id ? "Incident details" : view}</h1>
             {members && ["Overview", "Incidents"].includes(view) && (
@@ -311,7 +251,7 @@ function App() {
             <List {...props} />
           )}
         </div>
-      </main>
+      </Shell>
       {modal === "Workspace" && (
         <Modal title="New workspace" close={() => show("")}>
           {create}
@@ -327,7 +267,19 @@ function App() {
           }}
         />
       )}
-      {toast && <div role="status">{toast}</div>}
+      {toast && (
+        <div role="status">
+          <Info />
+          {toast}
+          <button
+            className="plain"
+            aria-label="Dismiss"
+            onClick={() => notify("")}
+          >
+            <X />
+          </button>
+        </div>
+      )}
     </>
   );
 }

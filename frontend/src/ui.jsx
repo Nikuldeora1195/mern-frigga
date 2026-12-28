@@ -12,7 +12,7 @@ export const date = (t) =>
 export function Logo() {
   return (
     <strong className="logo">
-      <Activity /> OpsDesk
+      <Activity /> <span>OpsDesk</span>
     </strong>
   );
 }
@@ -21,7 +21,11 @@ export function Badge({ value }) {
 }
 export function Avatar({ name }) {
   return (
-    <span className="avatar">
+    <span
+      aria-hidden="true"
+      className="avatar"
+      data-tone={name.charCodeAt(0) % 3}
+    >
       {name
         .trim()
         .split(/\s+/)
@@ -74,10 +78,12 @@ export function Form({ save, children, label }) {
 export function Modal({ title, close, children }) {
   const ref = useRef();
   useEffect(() => {
-    ref.current.showModal();
+    const dialog = ref.current;
+    dialog.showModal();
+    return () => dialog.close();
   }, []);
   return (
-    <dialog ref={ref} onCancel={close}>
+    <dialog aria-label={title} ref={ref} onCancel={close}>
       <div className="row">
         <h2>{title}</h2>
         <button className="plain" aria-label="Close" onClick={close}>
@@ -97,9 +103,23 @@ export function Pending({ state }) {
           <button onClick={state.refresh}>Try again</button>
         </>
       ) : (
-        "Loading…"
+        <div className="skeleton" aria-label="Loading" aria-busy="true">
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
       )}
     </section>
+  );
+}
+export function Empty({ icon: Icon = Activity, title, children }) {
+  return (
+    <div className="empty">
+      <Icon />
+      <h2>{title}</h2>
+      {children}
+    </div>
   );
 }
 export function Timeline({ events, members, open }) {
