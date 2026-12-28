@@ -896,3 +896,95 @@ dialog::backdrop {
     font-size: 24px;
   }
 }
+
+.detailActions {
+  justify-content: flex-start;
+}
+.detailActions code {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+.detail {
+  grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr);
+}
+.detail h1 {
+  margin: 14px 0 24px;
+}
+.detail h2 {
+  margin-bottom: 12px;
+}
+.detail p {
+  line-height: 1.7;
+  margin: 6px 0;
+}
+.tags,
+.discussion article,
+.discussion h2,
+dd {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+dl > div {
+  display: grid;
+  grid-template-columns: 30% 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  padding: 7px 0;
+}
+dt,
+.discussion time {
+  color: var(--muted);
+}
+dd .avatar {
+  width: 22px;
+  height: 22px;
+  font-size: 10px;
+}
+.discussion article {
+  align-items: flex-start;
+  font-size: 13px;
+}
+.discussion time {
+  font-size: 12px;
+  margin-left: 10px;
+}
+.discussion form {
+  max-width: none;
+  margin-bottom: 0;
+}
+.discussion button {
+  justify-self: end;
+}
+.discussion textarea {
+  min-height: 82px;
+}
+.history .event {
+  position: relative;
+  align-items: flex-start;
+  border: 0;
+  padding: 8px 0 14px;
+  gap: 12px;
+}
+.history .event:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  width: 1px;
+  top: 36px;
+  left: 14px;
+  bottom: -8px;
+  background: var(--line);
+}
+@media (max-width: 720px) {
+  .detailActions code {
+    font-size: 12px;
+  }
+  .detailActions button {
+    padding: 7px 9px;
+  }
+  .detailActions button:last-child:not(.outline) {
+    flex: auto;
+  }
+}

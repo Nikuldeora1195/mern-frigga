@@ -213,20 +213,24 @@ function App() {
         create={() => show("Workspace")}
       >
         <div className="content" key={base}>
-          <div className="row">
-            <div>
-              <h1>{id ? "Incident details" : view}</h1>
-              {!id && view === "Overview" && (
-                <small>Incident response across all services · All time</small>
+          {!id && (
+            <div className="row">
+              <div>
+                <h1>{view}</h1>
+                {!id && view === "Overview" && (
+                  <small>
+                    Incident response across all services · All time
+                  </small>
+                )}
+              </div>
+              {members && ["Overview", "Incidents"].includes(view) && (
+                <button onClick={() => show("Incident")}>
+                  <Plus />
+                  New incident
+                </button>
               )}
             </div>
-            {members && ["Overview", "Incidents"].includes(view) && (
-              <button onClick={() => show("Incident")}>
-                <Plus />
-                New incident
-              </button>
-            )}
-          </div>
+          )}
           {!members ? (
             <Pending state={team} />
           ) : view === "Overview" ? (

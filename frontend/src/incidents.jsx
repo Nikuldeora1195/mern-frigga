@@ -211,6 +211,7 @@ export function Editor({ base, members, close, done, item = {} }) {
           Title
           <input
             required
+            placeholder="What happened?"
             name="title"
             maxLength={200}
             defaultValue={item.title}
@@ -220,6 +221,7 @@ export function Editor({ base, members, close, done, item = {} }) {
           Affected service
           <input
             required
+            placeholder="Service or component"
             name="affectedService"
             maxLength={200}
             defaultValue={item.affectedService}
@@ -229,6 +231,7 @@ export function Editor({ base, members, close, done, item = {} }) {
           Description
           <textarea
             required
+            placeholder="Describe the impact and symptoms"
             name="description"
             maxLength={10000}
             defaultValue={item.description}
@@ -260,6 +263,7 @@ export function Detail({ base, id, members, back, notify }) {
   const state = useLoad(path, () =>
     Promise.all([api(path), all(path + "/comments"), all(path + "/activity")]),
   );
+  const [busy, setBusy] = useState(false);
   const [edit, set] = useState(false);
   if (!state.data)
     return (
@@ -277,80 +281,117 @@ export function Detail({ base, id, members, back, notify }) {
   }
   return (
     <>
-      <div className="row">
+      <div className="row detailActions">
         <button className="plain" onClick={back}>
           <ArrowLeft />
           Incidents
         </button>
+        <code>{i.reference}</code>
         <button className="outline" onClick={() => set(true)}>
-          <Pencil /> Edit
+          <Pencil />
+          Edit
         </button>
-      </div>
-      <section>
-        <div className="row">
-          <b>
-            {i.reference} · {i.affectedService}
-          </b>
-          <Badge value={i.severity} />
-          <Badge value={i.status} />
-          {next && (
-            <button
-              onClick={async () => {
-                if (confirm("Move " + i.reference + " to " + next + "?"))
-                  try {
-                    await api(path, "PATCH", { status: next });
-                    saved("Status updated");
-                  } catch (e) {
-                    notify(e.message);
-                  }
-              }}
-            >
-              Move to {next}
-              <ArrowRight />
-            </button>
-          )}
-        </div>
-        <h1>{i.title}</h1>
-        <p>{i.description}</p>
-        <small>
-          Reported by {i.reporter.displayName} · {date(i.createdAt)} · Assigned
-          to {i.assignee?.displayName || "Nobody"}{" "}
-          {i.resolvedAt && " · Resolved " + date(i.resolvedAt)}{" "}
-          {i.closedAt && " · Closed " + date(i.closedAt)}
-        </small>
-      </section>
-      <div className="split">
-        <section>
-          <h2>Discussion</h2>
-          {comments.length ? (
-            comments.map((c) => (
-              <article key={c.id}>
-                <b>{c.author.displayName}</b> · {date(c.createdAt)}
-                <p>{c.body}</p>
-              </article>
-            ))
-          ) : (
-            <p>No comments yet.</p>
-          )}
-          <Form
-            label="Post comment"
-            save={async (fields) => {
-              await api(path + "/comments", "POST", fields);
-              saved("Comment posted");
+        {next && (
+          <button
+            disabled={busy}
+            onClick={async () => {
+              if (!confirm("Move " + i.reference + " to " + next + "?")) return;
+              setBusy(true);
+              try {
+                await api(path, "PATCH", { status: next });
+                saved("Status updated");
+              } catch (e) {
+                notify(e.message);
+              } finally {
+                setBusy(false);
+              }
             }}
           >
-            <textarea
-              name="body"
-              required
-              maxLength={10000}
-              placeholder="Share an update…"
-            />
-          </Form>
-        </section>
-        <section>
-          <h2>Activity timeline</h2>
-          <Timeline events={events} members={members} />
-        </section>
+            Move to {next}
+            <ArrowRight />
+          </button>
+        )}
+      </div>
+      <div className="split detail">
+        <div>
+          <section>
+            <div className="tags">
+              <Badge value={i.severity} />
+              <Badge value={i.status} />
+            </div>
+            <h1>{i.title}</h1>
+            <h2>Description</h2>
+            <p>{i.description}</p>
+          </section>
+          <section className="discussion">
+            <h2>
+              Discussion <small>{comments.length}</small>
+            </h2>
+            {comments.length ? (
+              comments.map((c) => (
+                <article key={c.id}>
+                  <Avatar name={c.author.displayName} />
+                  <div>
+                    <b>{c.author.displayName}</b>
+                    <time dateTime={c.createdAt}>{date(c.createdAt)}</time>
+                    <p>{c.body}</p>
+                  </div>
+                </article>
+              ))
+            ) : (
+              <p>No comments yet. Share an update with your team.</p>
+            )}
+            <Form
+              label="Post comment"
+              save={async (fields) => {
+                await api(path + "/comments", "POST", fields);
+                saved("Comment posted");
+              }}
+            >
+              <textarea
+                aria-label="Comment"
+                name="body"
+                required
+                maxLength={10000}
+                placeholder="Share an update…"
+              />
+            </Form>
+          </section>
+        </div>
+        <div>
+          <section>
+            <h2>Incident information</h2>
+            <dl>
+              {[
+                ["Service", i.affectedService || "—"],
+                [
+                  "Assignee",
+                  i.assignee?.displayName || "Unassigned",
+                  i.assignee,
+                ],
+                ["Reporter", i.reporter.displayName, i.reporter],
+                ["Created", date(i.createdAt)],
+                ["Resolved", i.resolvedAt && date(i.resolvedAt)],
+                ["Closed", i.closedAt && date(i.closedAt)],
+              ].map(
+                ([label, value, person]) =>
+                  value && (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>
+                        {person && <Avatar name={value} />}
+                        {value}
+                      </dd>
+                    </div>
+                  ),
+              )}
+            </dl>
+          </section>
+          <section className="history">
+            <h2>Activity timeline</h2>
+            <Timeline events={events} members={members} />
+          </section>
+        </div>
       </div>
       {edit && (
         <Editor
