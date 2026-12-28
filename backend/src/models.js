@@ -107,7 +107,29 @@ const activity = new Schema(
 );
 activity.index({ workspace: 1, incident: 1, createdAt: 1 });
 activity.index({ workspace: 1, createdAt: -1 });
+const session = new Schema(
+  {
+    _id: String,
+    user: { type: Schema.Types.ObjectId, required: true },
+    expiresAt: { type: Date, required: true, expires: 0 },
+  },
+  options,
+);
+const invitation = new Schema(
+  {
+    workspace: { type: Schema.Types.ObjectId, required: true },
+    issuer: { type: Schema.Types.ObjectId, required: true },
+    email: { type: String, required: true },
+    role: { type: String, required: true, enum: ["Admin", "Member"] },
+    tokenHash: { type: String, required: true, unique: true, select: false },
+    expiresAt: { type: Date, required: true, expires: 0 },
+  },
+  options,
+);
+invitation.index({ workspace: 1, email: 1 }, { unique: true });
 module.exports = {
+  Session: mongoose.model("Session", session),
+  Invitation: mongoose.model("Invitation", invitation),
   User: mongoose.models.User || mongoose.model("User", user),
   Workspace:
     mongoose.models.Workspace || mongoose.model("Workspace", workspace),

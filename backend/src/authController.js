@@ -1,10 +1,21 @@
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
-const { User } = require("./models");
+const { randomUUID } = require("node:crypto");
+const { User, Session } = require("./models");
 const { z, text, safeUser, output, valid } = require("./http");
 module.exports = ({ route, auth, jwtSecret, jwtExpiresIn }) => {
-  const token = (u) =>
-    jwt.sign({ sub: String(u._id) }, jwtSecret, { expiresIn: jwtExpiresIn });
+  async function token(u) {
+    const jti = randomUUID();
+    const signed = jwt.sign({ sub: u.id, jti }, jwtSecret, {
+      expiresIn: jwtExpiresIn,
+    });
+    await Session.create({
+      _id: jti,
+      user: u._id,
+      expiresAt: new Date(jwt.decode(signed).exp * 1000),
+    });
+    return signed;
+  }
   route("post", "/auth/register", async (req, res) => {
     const v = valid(
       z
@@ -19,17 +30,18 @@ module.exports = ({ route, auth, jwtSecret, jwtExpiresIn }) => {
         .strict(),
       req.body,
     );
+    const passwordHash = await bcrypt.hash(v.password, 12);
     if (await User.exists({ email: v.email }))
-      throw Object.assign(new Error("Email already registered"), {
+      throw Object.assign(new Error("Unable to register with these details"), {
         status: 409,
         code: "CONFLICT",
       });
     const u = await User.create({
       email: v.email,
       displayName: v.displayName,
-      passwordHash: await bcrypt.hash(v.password, 12),
+      passwordHash,
     });
-    output(res, { user: safeUser(u), token: token(u) }, 201);
+    output(res, { user: safeUser(u), token: await token(u) }, 201);
   });
   route("post", "/auth/login", async (req, res) => {
     const v = valid(
@@ -45,13 +57,20 @@ module.exports = ({ route, auth, jwtSecret, jwtExpiresIn }) => {
         req.body,
       ),
       u = await User.findOne({ email: v.email });
-    if (!u || !(await bcrypt.compare(v.password, u.passwordHash)))
+    // Keep bcrypt work comparable when the account does not exist.
+    const matches = u
+      ? await bcrypt.compare(v.password, u.passwordHash)
+      : await bcrypt.hash(v.password, 12);
+    if (!u || !matches)
       throw Object.assign(new Error("Invalid email or password"), {
         status: 401,
         code: "INVALID_CREDENTIALS",
       });
-    output(res, { user: safeUser(u), token: token(u) });
+    output(res, { user: safeUser(u), token: await token(u) });
   });
   route("get", "/auth/me", auth, (req, res) => output(res, safeUser(req.user)));
-  route("post", "/auth/logout", auth, (_q, res) => res.status(204).end());
+  route("post", "/auth/logout", auth, async (req, res) => {
+    await Session.deleteOne({ _id: req.sessionId, user: req.user._id });
+    res.status(204).end();
+  });
 };

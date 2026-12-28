@@ -9,6 +9,8 @@ import Dashboard from "./dashboard";
 import { List, Detail, Editor } from "./incidents";
 import "./style.css";
 
+const invitationToken = () =>
+  new URLSearchParams(location.hash.slice(1)).get("invite");
 function Auth() {
   const [reveal, setReveal] = useState(false);
   const [register, toggle] = useState(false);
@@ -23,6 +25,9 @@ function Auth() {
             ? "Bring your team together in OpsDesk."
             : "Sign in to manage incidents with your team."}
         </p>
+        {invitationToken() && (
+          <p>Use the invited email to continue to your workspace invitation.</p>
+        )}
         <Form
           key={register}
           label={register ? "Create account" : "Sign in"}
@@ -101,6 +106,12 @@ function Auth() {
   );
 }
 function App() {
+  const [invite, setInvite] = useState(invitationToken);
+  useEffect(() => {
+    const update = () => setInvite(invitationToken());
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
   const state = useLoad("account", () =>
     Promise.all([api("/auth/me"), all("/workspaces")]),
   );
@@ -152,6 +163,43 @@ function App() {
       </label>
     </Form>
   );
+  if (invite) {
+    function clear() {
+      history.replaceState(null, "", location.pathname);
+      setInvite(null);
+    }
+    return (
+      <main className="auth">
+        <Theme />
+        <section>
+          <Logo />
+          <h1>Workspace invitation</h1>
+          <p>
+            Signed in as {user.email}. Accept only if you trust the sender and
+            this is the invited email.
+          </p>
+          <Form
+            label="Accept invitation"
+            save={async () => {
+              const result = await api("/invitations/accept", "POST", {
+                token: invite,
+              });
+              choose(result.workspace);
+              state.refresh();
+              go("Overview");
+              clear();
+            }}
+          />
+          <button className="plain" onClick={logout}>
+            Switch account
+          </button>
+          <button className="link" onClick={clear}>
+            Dismiss invitation
+          </button>
+        </section>
+      </main>
+    );
+  }
   if (!workspace)
     return (
       <main className="auth">

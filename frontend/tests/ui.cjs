@@ -102,9 +102,26 @@ async function run() {
   await page.locator("aside .switcher b").getByText("Operations").waitFor();
   await click("Team");
   await visible("Members (1)");
-  await click("Add member");
+  await click("Invite member");
   await fill("email", "sam@opsdesk.demo");
-  await click("Add to workspace");
+  await click("Generate invitation");
+  const url = await page.getByLabel("Invitation link").inputValue();
+  await click("Done");
+  await visible("Members (1)");
+  const recipient = await browser.newPage();
+  recipient.setDefaultTimeout(6000);
+  await recipient.goto(url);
+  await recipient.locator("[name=email]").fill("sam@opsdesk.demo");
+  await recipient.locator("[name=password]").fill(password);
+  await recipient.getByRole("button", { name: "Sign in" }).click();
+  await recipient.getByRole("button", { name: "Accept invitation" }).click();
+  await recipient
+    .locator("aside .switcher b")
+    .getByText("Operations")
+    .waitFor();
+  await recipient.close();
+  await page.reload();
+  await click("Team");
   await visible("Members (2)");
   const sam = page.getByRole("row").filter({ hasText: "Sam Patel" });
   await sam.getByText("Change role").click();
@@ -121,7 +138,7 @@ async function run() {
   await click("Team");
   await visible("Members (3)");
   assert.equal(
-    await page.getByRole("button", { name: "Add member" }).count(),
+    await page.getByRole("button", { name: "Invite member" }).count(),
     0,
   );
   await click("Settings");

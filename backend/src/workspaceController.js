@@ -1,4 +1,4 @@
-const { User, Workspace, Membership, Incident } = require("./models");
+const { Invitation, Workspace, Membership, Incident } = require("./models");
 const {
   z,
   roles,
@@ -87,48 +87,6 @@ module.exports = ({ route, auth, member, admin }) => {
     },
   );
   route(
-    "post",
-    "/workspaces/:workspaceId/members",
-    auth,
-    member,
-    admin,
-    async (req, res) => {
-      const v = valid(
-        z
-          .object({
-            userId: id.optional(),
-            email: z.string().trim().toLowerCase().email().optional(),
-            role: z.enum(roles).default("Member"),
-          })
-          .strict(),
-        req.body,
-      );
-      if (v.email && !v.userId)
-        v.userId = (await User.findOne({ email: v.email }))?.id;
-      if (!v.userId || !(await User.exists({ _id: v.userId })))
-        throw Object.assign(new Error("User not found"), {
-          status: 404,
-          code: "NOT_FOUND",
-        });
-      try {
-        return serial(
-          await Membership.create({
-            workspace: req.workspaceId,
-            user: v.userId,
-            role: v.role,
-          }),
-        );
-      } catch (e) {
-        if (e.code === 11000)
-          throw Object.assign(new Error("User is already a member"), {
-            status: 409,
-            code: "CONFLICT",
-          });
-        throw e;
-      }
-    },
-  );
-  route(
     "patch",
     "/workspaces/:workspaceId/members/:userId",
     auth,
@@ -156,6 +114,11 @@ module.exports = ({ route, auth, member, admin }) => {
         throw Object.assign(new Error("Workspace needs an admin"), {
           status: 409,
           code: "CONFLICT",
+        });
+      if (m.role === "Admin" && v.role !== "Admin")
+        await Invitation.deleteMany({
+          workspace: req.workspaceId,
+          issuer: m.user,
         });
       m.role = v.role;
       await m.save();
@@ -196,6 +159,10 @@ module.exports = ({ route, auth, member, admin }) => {
           Error("Reassign incidents before removing this member"),
           { status: 409, code: "CONFLICT" },
         );
+      await Invitation.deleteMany({
+        workspace: req.workspaceId,
+        issuer: m.user,
+      });
       await m.deleteOne();
     },
   );

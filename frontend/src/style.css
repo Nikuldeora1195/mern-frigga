@@ -1174,3 +1174,14 @@ dd .avatar {
     max-width: 20vw;
   }
 }
+
+.invites {
+  padding: 18px;
+  border-top: 1px solid var(--line);
+}
+.invites article {
+  margin-bottom: 0;
+}
+dialog input[readonly] {
+  margin-bottom: 16px;
+}

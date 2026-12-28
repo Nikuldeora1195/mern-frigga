@@ -2,7 +2,8 @@ const mongoose = require("mongoose");
 const { createApp } = require("./app");
 const { loadConfig } = require("./config");
 
-const { port, mongoUri, jwtSecret, jwtExpiresIn } = loadConfig();
+const { port, mongoUri, jwtSecret, jwtExpiresIn, authLimit, authWindowMs } =
+  loadConfig();
 async function connect() {
   try {
     await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
@@ -14,6 +15,7 @@ async function connect() {
   }
 }
 connect();
-createApp({ jwtSecret, jwtExpiresIn }).listen(port, () =>
-  console.log(`OpsDesk API listening on port ${port}`),
+createApp({ jwtSecret, jwtExpiresIn, authLimit, authWindowMs }).listen(
+  port,
+  () => console.log(`OpsDesk API listening on port ${port}`),
 );

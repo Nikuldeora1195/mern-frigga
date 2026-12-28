@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { UserPlus, Trash2, Building2 } from "lucide-react";
-import { api } from "./api";
-import { Form, Select, Avatar, Modal, Badge } from "./ui";
+import { api, all, useLoad } from "./api";
+import { Form, Select, Avatar, Modal, Badge, Pending, date } from "./ui";
 export function Settings({ workspace, base, refresh, notify, create }) {
   return (
     <section className="settings">
@@ -59,7 +59,7 @@ export function Members({ workspace, base, rows, refresh, notify }) {
         {admin && (
           <button onClick={() => set({ add: true })}>
             <UserPlus />
-            Add member
+            Invite member
           </button>
         )}
       </div>
@@ -110,41 +110,20 @@ export function Members({ workspace, base, rows, refresh, notify }) {
           ))}
         </tbody>
       </table>
-      {admin && action && (
+      {admin && (
+        <Invitations
+          base={base}
+          notify={notify}
+          creating={action?.add}
+          close={close}
+        />
+      )}
+      {admin && action && !action.add && (
         <Modal
-          title={
-            action.add
-              ? "Add member"
-              : action.role
-                ? "Change role"
-                : "Remove member?"
-          }
+          title={action.role ? "Change role" : "Remove member?"}
           close={close}
         >
-          {action.add ? (
-            <Form
-              label="Add to workspace"
-              save={(fields) => change("", "POST", fields)}
-            >
-              <label>
-                Registered email
-                <input
-                  type="email"
-                  name="email"
-                  placeholder="teammate@company.com"
-                  required
-                  maxLength={254}
-                />
-              </label>
-              <label>
-                Role
-                <Select items={["Member", "Admin"]} name="role" />
-              </label>
-              <small>
-                Admins can manage members and rename this workspace.
-              </small>
-            </Form>
-          ) : action.role ? (
+          {action.role ? (
             <Form
               label="Save role"
               save={(fields) => change("/" + action.user.id, "PATCH", fields)}
@@ -181,5 +160,109 @@ export function Members({ workspace, base, rows, refresh, notify }) {
         </Modal>
       )}
     </section>
+  );
+}
+
+function Invitations({ base, notify, creating, close }) {
+  const path = base + "/invitations";
+  const state = useLoad(path, () => all(path));
+  const [link, setLink] = useState("");
+  const [message, setMessage] = useState("");
+  async function generate(fields) {
+    const { token } = await api(path, "POST", fields);
+    setLink(location.origin + location.pathname + "#invite=" + token);
+    setMessage("");
+    state.refresh();
+  }
+  function dismiss() {
+    setLink("");
+    close();
+  }
+  async function revoke(invite) {
+    if (!confirm("Revoke invitation for " + invite.email + "?")) return;
+    try {
+      await api(path + "/" + invite.id, "DELETE");
+      state.refresh();
+      notify("Invitation revoked");
+    } catch (e) {
+      notify(e.message);
+    }
+  }
+  return (
+    <>
+      {!state.data ? (
+        <Pending state={state} />
+      ) : (
+        state.data.length > 0 && (
+          <div className="invites">
+            <h2>Pending invitations</h2>
+            {state.data.map((i) => (
+              <article className="row" key={i.id}>
+                <div>
+                  {i.email}
+                  <small>
+                    {i.role} · Expires {date(i.expiresAt)}
+                  </small>
+                </div>
+                <button className="outline" onClick={() => revoke(i)}>
+                  Revoke
+                </button>
+              </article>
+            ))}
+          </div>
+        )
+      )}
+      {creating && (
+        <Modal title="Invite member" close={dismiss}>
+          {link ? (
+            <>
+              <p>
+                Share only with the intended recipient through a trusted
+                channel. This link is shown once and expires in 24 hours.
+              </p>
+              <input
+                readOnly
+                aria-label="Invitation link"
+                value={link}
+                onFocus={(e) => e.target.select()}
+              />
+              <div className="row">
+                <button className="outline" onClick={dismiss}>
+                  Done
+                </button>
+                <button
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(link);
+                      setMessage("Link copied");
+                    } catch {
+                      setMessage("Select and copy the link above.");
+                    }
+                  }}
+                >
+                  Copy link
+                </button>
+              </div>
+              <small aria-live="polite">{message}</small>
+            </>
+          ) : (
+            <Form label="Generate invitation" save={generate}>
+              <label>
+                Recipient email
+                <input type="email" name="email" required maxLength={254} />
+              </label>
+              <label>
+                Role
+                <Select items={["Member", "Admin"]} name="role" />
+              </label>
+              <small>
+                A new invitation replaces any previous link for this email.
+                Admins can manage roles and workspace settings.
+              </small>
+            </Form>
+          )}
+        </Modal>
+      )}
+    </>
   );
 }

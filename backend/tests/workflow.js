@@ -60,8 +60,15 @@ async function run() {
     assigneeId: b.user.id,
   };
   await send(w + "/incidents", a.token, fields, 400);
-  await send(w + "/members", a.token, { email: b.user.email }, 201);
-  await send(w + "/members", b.token, { email: a.user.email }, 403);
+  await send(w + "/members", a.token, { email: b.user.email }, 404);
+  const invitation = await send(
+    w + "/invitations",
+    a.token,
+    { email: b.user.email },
+    201,
+  );
+  await send("/invitations/accept", b.token, { token: invitation.token }, 201);
+  await send(w + "/invitations", b.token, { email: a.user.email }, 403);
   await send(w + "/members/" + a.user.id, a.token, null, 409, "delete");
   const incidents = await Promise.all(
     [a, b].map((u) => send(w + "/incidents", u.token, fields, 201)),
